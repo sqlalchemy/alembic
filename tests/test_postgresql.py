@@ -134,10 +134,103 @@ class PostgresqlOpTest(TestBase):
         )
         context.assert_("CREATE INDEX i ON t (c1, c2) INCLUDE (inc)")
 
+    def test_create_index_postgresql_include_column_object(self):
+        context = op_fixture("postgresql")
+        op.create_index(
+            "i", "t", ["c1"], postgresql_include=["inc", column("MixedCase")]
+        )
+        context.assert_('CREATE INDEX i ON t (c1) INCLUDE (inc, "MixedCase")')
+
     def test_create_index_postgresql_include_is_none(self):
         context = op_fixture("postgresql")
         op.create_index("i", "t", ["c1", "c2"], unique=False)
         context.assert_("CREATE INDEX i ON t (c1, c2)")
+
+    @config.requirements.sqlalchemy_2_0_41
+    @combinations(
+        (None, ""),
+        ([], ""),
+        (["inc"], " INCLUDE (inc)"),
+        (["inc", "MixedCase"], ' INCLUDE (inc, "MixedCase")'),
+        ([column("inc")], " INCLUDE (inc)"),
+        argnames="include_columns, include_clause",
+    )
+    def test_create_unique_constraint_postgresql_include(
+        self, include_columns, include_clause
+    ):
+        context = op_fixture("postgresql")
+        op.create_unique_constraint(
+            "uq_t", "t", ["c1", "c2"], postgresql_include=include_columns
+        )
+        context.assert_(
+            "ALTER TABLE t ADD CONSTRAINT uq_t UNIQUE (c1, c2)"
+            f"{include_clause}"
+        )
+
+    @config.requirements.sqlalchemy_2_0_41
+    @combinations(
+        (None, ""),
+        ([], ""),
+        (["inc"], " INCLUDE (inc)"),
+        (["inc", "MixedCase"], ' INCLUDE (inc, "MixedCase")'),
+        ([column("inc")], " INCLUDE (inc)"),
+        argnames="include_columns, include_clause",
+    )
+    def test_batch_create_unique_constraint_postgresql_include(
+        self, include_columns, include_clause
+    ):
+        context = op_fixture("postgresql")
+        with op.batch_alter_table("t", schema="foo") as batch_op:
+            batch_op.create_unique_constraint(
+                "uq_t", ["c1", "c2"], postgresql_include=include_columns
+            )
+        context.assert_(
+            "ALTER TABLE foo.t ADD CONSTRAINT uq_t UNIQUE (c1, c2)"
+            f"{include_clause}"
+        )
+
+    @config.requirements.sqlalchemy_2_0_41
+    @combinations(
+        (None, ""),
+        ([], ""),
+        (["inc"], " INCLUDE (inc)"),
+        (["inc", "MixedCase"], ' INCLUDE (inc, "MixedCase")'),
+        ([column("inc")], " INCLUDE (inc)"),
+        argnames="include_columns, include_clause",
+    )
+    def test_create_primary_key_postgresql_include(
+        self, include_columns, include_clause
+    ):
+        context = op_fixture("postgresql")
+        op.create_primary_key(
+            "pk_t", "t", ["c1", "c2"], postgresql_include=include_columns
+        )
+        context.assert_(
+            "ALTER TABLE t ADD CONSTRAINT pk_t PRIMARY KEY (c1, c2)"
+            f"{include_clause}"
+        )
+
+    @config.requirements.sqlalchemy_2_0_41
+    @combinations(
+        (None, ""),
+        ([], ""),
+        (["inc"], " INCLUDE (inc)"),
+        (["inc", "MixedCase"], ' INCLUDE (inc, "MixedCase")'),
+        ([column("inc")], " INCLUDE (inc)"),
+        argnames="include_columns, include_clause",
+    )
+    def test_batch_create_primary_key_postgresql_include(
+        self, include_columns, include_clause
+    ):
+        context = op_fixture("postgresql")
+        with op.batch_alter_table("t", schema="foo") as batch_op:
+            batch_op.create_primary_key(
+                "pk_t", ["c1", "c2"], postgresql_include=include_columns
+            )
+        context.assert_(
+            "ALTER TABLE foo.t ADD CONSTRAINT pk_t PRIMARY KEY (c1, c2)"
+            f"{include_clause}"
+        )
 
     def test_create_index_if_not_exists(self):
         context = op_fixture("postgresql")
