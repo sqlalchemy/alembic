@@ -1,0 +1,10 @@
+.. change::
+    :tags: bug, commands
+    :tickets: 1879
+
+    The revision message is now escaped in the ``script.py.mako`` file of all
+    included templates using a new ``docstring`` template filter, so that
+    messages containing quotes or backslashes no longer break the docstring
+    of the generated migration file.  Existing projects can apply the fix by
+    changing the first line of their ``script.py.mako`` file to
+    ``"""${message | docstring}``.

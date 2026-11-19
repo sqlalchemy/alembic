@@ -77,6 +77,14 @@ The directory includes these directories/files:
   changes to the structure of the ``upgrade()`` and ``downgrade()`` functions.  For example,
   the ``multidb`` environment allows for multiple functions to be generated using a
   naming scheme ``upgrade_engine1()``, ``upgrade_engine2()``.
+  The included templates render the revision message in the module docstring
+  as ``"""${message | docstring}``, where the ``docstring`` filter escapes
+  the message so that quotes and backslashes can't break the docstring.
+  Projects created with an older version of Alembic can add the filter to
+  their own ``script.py.mako`` file.
+
+  .. versionadded:: 1.20.2 The ``docstring`` template filter.
+
 * ``versions/`` - This directory holds the individual version scripts.  Users of other migration
   tools may notice that the files here don't use ascending integers, and instead use a
   partial GUID approach.   In Alembic, the ordering of version scripts is relative

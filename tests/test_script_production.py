@@ -2,7 +2,9 @@ import datetime
 import os
 from pathlib import Path
 import re
+import shutil
 from unittest.mock import patch
+import warnings
 
 import sqlalchemy as sa
 from sqlalchemy import Column
@@ -405,6 +407,114 @@ class RevisionCommandTest(TestBase):
         rev = script.get_revision(rev.revision)
         eq_(rev.down_revision, self.c)
         assert "some message" in rev.doc
+
+    def _use_single_quote_template(self):
+        template = Path(self.env.dir, "script.py.mako")
+        template.write_text(
+            template.read_text(encoding="utf-8").replace('"""', "'''"),
+            encoding="utf-8",
+        )
+
+    @testing.combinations(
+        (
+            'add users"""\n'
+            'raise RuntimeError("injected code executed")\n'
+            '__doc__ = """',
+        ),
+        (
+            "add users'''\n"
+            "raise RuntimeError('injected code executed')\n"
+            "__doc__ = '''",
+        ),
+        (r"C:\path\new\trailing\\",),
+        ("single trailing backslash\\",),
+        ('ends with "double quote"',),
+        ("ends with 'single quote'",),
+        ("first paragraph\n\nsecond paragraph",),
+        ("quotes: ' \" backslash: \\\nNUL: \0 CR: \r snowman: \N{SNOWMAN}",),
+        argnames="message",
+    )
+    @testing.variation("quote", ["double", "single"])
+    def test_create_script_message_round_trip(self, message, quote):
+        if quote.single:
+            self._use_single_quote_template()
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", SyntaxWarning)
+            rev = command.revision(self.cfg, message=message)
+
+            script = ScriptDirectory.from_config(self.cfg)
+            reloaded = script.get_revision(rev.revision)
+
+        for r in (rev, reloaded):
+            assert r.module.__doc__.startswith(
+                "%s\n\nRevision ID: %s" % (message, rev.revision)
+            )
+            eq_(r.doc, message.strip().split("\n\n")[0])
+
+    @testing.variation("quote", ["double", "single"])
+    def test_create_script_message_is_readable(self, quote):
+        if quote.single:
+            self._use_single_quote_template()
+        q = '"""' if quote.double else "'''"
+
+        message = 'añadir tabla "usuarios", don\'t\n\nsegunda línea'
+        rev = command.revision(self.cfg, message=message)
+
+        # the message is rendered as is, with no escaping needed
+        source = Path(rev.path).read_text(encoding="utf-8")
+        assert source.startswith(q + message + "\n\nRevision ID: "), source
+
+        eq_(rev.doc, 'añadir tabla "usuarios", don\'t')
+        assert rev.longdoc.startswith(message)
+
+    def test_custom_template_message_unchanged(self):
+        """the message variable itself is not escaped, so custom templates
+        that use it outside of a docstring keep working as before"""
+
+        Path(self.env.dir, "script.py.mako").write_text(
+            "${message}\n"
+            "revision = ${repr(up_revision)}\n"
+            "down_revision = ${repr(down_revision)}\n"
+            "branch_labels = ${repr(branch_labels)}\n"
+            "depends_on = ${repr(depends_on)}\n"
+            "message = ${repr(message)}\n",
+            encoding="utf-8",
+        )
+
+        message = '# C:\\path\\new\\ \'quoted\' """'
+        rev = command.revision(self.cfg, message=message)
+
+        eq_(rev.module.message, message)
+        source = Path(rev.path).read_text(encoding="utf-8")
+        assert source.startswith(message + "\n"), source
+
+    @testing.combinations(
+        "generic", "async", "multidb", "pyproject", "pyproject_async"
+    )
+    def test_included_templates_escape_message(self, template_name):
+        """all the included templates use the docstring filter"""
+
+        template = Path(
+            util.__file__, "..", "..", "templates", template_name
+        ).resolve()
+        shutil.copy(
+            template / "script.py.mako", Path(self.env.dir, "script.py.mako")
+        )
+        self.cfg.set_main_option("databases", "engine1, engine2")
+
+        message = (
+            'add users"""\n'
+            'raise RuntimeError("injected code executed")\n'
+            '__doc__ = """C:\\path\\new'
+        )
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", SyntaxWarning)
+            rev = command.revision(self.cfg, message=message)
+
+        assert rev.module.__doc__.startswith(
+            "%s\n\nRevision ID: %s" % (message, rev.revision)
+        )
 
     def test_create_script_splice(self):
         rev = command.revision(

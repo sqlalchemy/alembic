@@ -46,6 +46,32 @@ _slug_re = re.compile(r"\w+")
 _default_file_template = "%(rev)s_%(slug)s"
 
 
+_control_char_re = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
+
+
+def _escape_revision_message(message: str) -> str:
+    """Escape a revision message so that it can be rendered inside a
+    triple-quoted Python string, such as the module docstring of
+    ``script.py.mako``, and evaluate back to the original value.
+
+    Available in ``script.py.mako`` as the ``docstring`` filter, e.g.
+    ``${message | docstring}``.
+
+    Only what's needed is escaped, so that the generated script stays
+    readable: backslashes, control characters other than newline and tab,
+    and quotes when they could terminate the enclosing string.
+
+    """
+    message = message.replace("\\", "\\\\")
+    message = _control_char_re.sub(
+        lambda m: f"\\x{ord(m.group()):02x}", message
+    )
+    for quote in ('"', "'"):
+        if quote * 3 in message or message.endswith(quote):
+            message = message.replace(quote, "\\" + quote)
+    return message
+
+
 class ScriptDirectory:
     """Provides operations upon an Alembic script directory.
 
@@ -740,6 +766,7 @@ class ScriptDirectory:
             depends_on=revision.tuple_rev_as_scalar(resolved_depends_on),
             create_date=create_date,
             comma=util.format_as_comma,
+            docstring=_escape_revision_message,
             message=message if message is not None else ("empty message"),
             **kw,
         )
