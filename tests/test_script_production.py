@@ -1,8 +1,11 @@
+import contextlib
 import datetime
+import io
 import os
 from pathlib import Path
 import re
 from unittest.mock import patch
+import warnings
 
 import sqlalchemy as sa
 from sqlalchemy import Column
@@ -405,6 +408,46 @@ class RevisionCommandTest(TestBase):
         rev = script.get_revision(rev.revision)
         eq_(rev.down_revision, self.c)
         assert "some message" in rev.doc
+
+    def test_create_script_message_with_triple_quotes(self):
+        message = 'add users"""\nprint("executed")\n__doc__ = """'
+
+        rev = command.revision(self.cfg, message=message)
+
+        with open(rev.path, encoding="utf-8") as file_:
+            source = file_.read()
+
+        # the generated script is valid Python and the injected code
+        # was not emitted as a module-level statement
+        code = compile(source, rev.path, "exec")
+        ns: dict[str, object] = {}
+        with contextlib.redirect_stdout(io.StringIO()) as buf:
+            exec(code, ns)
+        eq_(buf.getvalue(), "")
+
+        script = ScriptDirectory.from_config(self.cfg)
+        rev = script.get_revision(rev.revision)
+
+        # the message round-trips through the docstring
+        eq_(rev.doc, message)
+
+    def test_create_script_message_with_backslashes(self):
+        message = "C:\\path\\new and \\p invalid"
+
+        rev = command.revision(self.cfg, message=message)
+
+        with open(rev.path, encoding="utf-8") as file_:
+            source = file_.read()
+
+        # escapes are not interpreted and no SyntaxWarning is emitted
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            compile(source, rev.path, "exec")
+
+        script = ScriptDirectory.from_config(self.cfg)
+        rev = script.get_revision(rev.revision)
+
+        eq_(rev.doc, message)
 
     def test_create_script_splice(self):
         rev = command.revision(

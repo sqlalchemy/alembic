@@ -46,6 +46,25 @@ _slug_re = re.compile(r"\w+")
 _default_file_template = "%(rev)s_%(slug)s"
 
 
+def _escape_docstring_message(message: str) -> str:
+    """Escape a revision message for safe embedding in a docstring.
+
+    Built-in ``script.py.mako`` templates render the message as the first
+    line of a triple-quoted docstring.  Backslashes and quotes must therefore
+    be escaped so that the message can neither terminate the docstring nor be
+    subject to Python string escape interpretation.
+
+    Both single and double quotes are escaped, since a custom
+    ``script.py.mako`` may use either a triple-single-quoted or a
+    triple-double-quoted docstring.  The escapes used here are valid
+    regardless of which delimiter the template uses.
+
+    """
+    return (
+        message.replace("\\", "\\\\").replace('"', '\\"').replace("'", "\\'")
+    )
+
+
 class ScriptDirectory:
     """Provides operations upon an Alembic script directory.
 
@@ -740,7 +759,11 @@ class ScriptDirectory:
             depends_on=revision.tuple_rev_as_scalar(resolved_depends_on),
             create_date=create_date,
             comma=util.format_as_comma,
-            message=message if message is not None else ("empty message"),
+            message=(
+                _escape_docstring_message(message)
+                if message is not None
+                else ("empty message")
+            ),
             **kw,
         )
 
