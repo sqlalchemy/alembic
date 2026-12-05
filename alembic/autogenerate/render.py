@@ -986,11 +986,13 @@ def _render_type_w_subtype(
     if inner_type is None:
         return False
 
-    inner_repr = repr(inner_type)
-
-    inner_repr = re.sub(r"([\(\)])", r"\\\1", inner_repr)
+    inner_repr = re.escape(repr(inner_type))
     sub_type = _repr_type(getattr(type_, attrname), autogen_context)
-    outer_type = re.sub(regexp + inner_repr, r"\1%s" % sub_type, outer_repr)
+    outer_type = re.sub(
+        regexp + inner_repr,
+        lambda m: m.group(1) + sub_type,
+        outer_repr,
+    )
 
     if prefix:
         return "%s%s" % (prefix, outer_type)

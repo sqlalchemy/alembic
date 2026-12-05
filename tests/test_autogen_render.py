@@ -2092,6 +2092,34 @@ class AutogenRenderTest(TestBase):
             "sa.ARRAY(sa.DateTime(timezone=True))",
         )
 
+    def test_generic_array_of_enum_with_special_chars(self):
+        # labels containing characters that are special in a
+        # regular expression must be rendered verbatim, so that
+        # the generated migration is valid Python
+        eq_ignore_whitespace(
+            autogenerate.render._repr_type(
+                types.ARRAY(Enum("a+b", "c", name="myenum")),
+                self.autogen_context,
+            ),
+            "sa.ARRAY(sa.Enum('a+b', 'c', name='myenum'))",
+        )
+
+        eq_ignore_whitespace(
+            autogenerate.render._repr_type(
+                types.ARRAY(Enum("a", "c|d", name="myenum")),
+                self.autogen_context,
+            ),
+            "sa.ARRAY(sa.Enum('a', 'c|d', name='myenum'))",
+        )
+
+        eq_ignore_whitespace(
+            autogenerate.render._repr_type(
+                types.ARRAY(Enum("a+b", "c|d", name="myenum")),
+                self.autogen_context,
+            ),
+            "sa.ARRAY(sa.Enum('a+b', 'c|d', name='myenum'))",
+        )
+
     @config.combinations(None, "default", "my_module.")
     def test_render_create_table_with_user_module_type(self, mod):
         class MyType(UserDefinedType):

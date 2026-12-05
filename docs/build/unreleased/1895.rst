@@ -1,0 +1,10 @@
+.. change::
+    :tags: bug, autogenerate
+    :tickets: 1895
+
+    Fixed rendering of an :class:`sqlalchemy.types.ARRAY` of an
+    :class:`sqlalchemy.types.Enum` whose labels contain characters that are
+    special in a regular expression, such as ``+`` or ``|``.  Previously the
+    generated migration script contained broken Python, or the enum was
+    rendered without its module prefix.  The enum is now rendered with its
+    labels unchanged.
