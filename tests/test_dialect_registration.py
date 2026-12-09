@@ -163,6 +163,27 @@ class RegistrationTest(_RegistryFixture):
             set(),
         )
 
+    def test_builtin_dialects_recorded(self):
+        eq_(
+            impl._builtin_dialects,
+            {
+                "default",
+                "mariadb",
+                "mssql",
+                "mysql",
+                "oracle",
+                "postgresql",
+                "sqlite",
+            },
+        )
+
+    def test_non_alembic_impl_not_builtin(self):
+        class NewDbImpl(DefaultImpl):
+            __dialect__ = "newdb"
+
+        is_(BaseImpl._impls["newdb"], NewDbImpl)
+        assert "newdb" not in impl._builtin_dialects
+
     def test_module_level_impls_alias(self):
         is_(impl._impls, BaseImpl._impls)
 
@@ -215,6 +236,52 @@ class EntryPointTest(_RegistryFixture):
 
         is_(result, PostgresqlImpl)
         eq_(patched.call_count, 0)
+
+    def test_entry_point_ignored_for_overridden_builtin_dialect(self):
+        """Replacing a built-in impl, e.g. in env.py, keeps the name
+        built-in, so entry points are still not consulted for it."""
+
+        class MyPostgresqlImpl(PostgresqlImpl):
+            __dialect__ = "postgresql"
+
+        load = mock.Mock(side_effect=AssertionError("should not be loaded"))
+
+        with self._entry_points(postgresql=load) as patched:
+            with _no_warnings():
+                result = DefaultImpl.get_by_dialect(_dialect("postgresql"))
+
+        is_(result, MyPostgresqlImpl)
+        eq_(patched.call_count, 0)
+        assert "postgresql" in impl._builtin_dialects
+
+    def test_entry_point_dialect_mismatch_raises(self):
+        def load():
+            return type(
+                "OtherDbImpl", (DefaultImpl,), {"__dialect__": "otherdb"}
+            )
+
+        with self._entry_points(newdb=load):
+            with expect_raises_message(
+                util.CommandError,
+                "Entry point 'newdb' in group 'alembic.dialects' references"
+                ".* which has __dialect__ 'otherdb'; expected 'newdb'",
+            ):
+                DefaultImpl.get_by_dialect(_dialect("newdb"))
+
+        assert "newdb" not in impl._entrypoint_cache
+
+    def test_entry_point_missing_dialect_raises(self):
+        def load():
+            return type("NoDialectImpl", (BaseImpl,), {})
+
+        with self._entry_points(newdb=load):
+            with expect_raises_message(
+                util.CommandError,
+                "which has __dialect__ None; expected 'newdb'",
+            ):
+                DefaultImpl.get_by_dialect(_dialect("newdb"))
+
+        assert "newdb" not in impl._entrypoint_cache
 
     def test_declared_impl_wins_with_warning(self):
         class UserNewDbImpl(DefaultImpl):

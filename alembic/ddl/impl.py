@@ -71,6 +71,7 @@ log = logging.getLogger(__name__)
 
 
 _entrypoint_cache: dict[str, type[BaseImpl]] = {}
+_builtin_dialects: set[str] = set()
 
 
 class BaseImpl:
@@ -134,6 +135,8 @@ class BaseImpl:
         if "__dialect__" in cls.__dict__:
             dialect: str = cls.__dict__["__dialect__"]
             cls._impls[dialect] = cls
+            if cls.__module__.startswith("alembic.ddl."):
+                _builtin_dialects.add(dialect)
 
     @classmethod
     def resolve_registration_conflict(
@@ -175,15 +178,7 @@ class BaseImpl:
         existing_cls: type[BaseImpl] | None = cls._impls.get(dialect.name)
         ep_cls: type[BaseImpl] | None = _entrypoint_cache.get(dialect.name)
 
-        if ep_cls is None and dialect.name not in (
-            "default",
-            "mssql",
-            "mysql",
-            "mariadb",
-            "oracle",
-            "postgresql",
-            "sqlite",
-        ):
+        if ep_cls is None and dialect.name not in _builtin_dialects:
             for entrypoint in metadata.entry_points(
                 group="alembic.dialects", name=dialect.name
             ):
@@ -198,6 +193,14 @@ class BaseImpl:
                         f"Entry point {entrypoint.name!r} in group"
                         " 'alembic.dialects' must reference a subclass of"
                         f" BaseImpl; got {loaded!r}"
+                    )
+                ep_dialect = getattr(loaded, "__dialect__", None)
+                if dialect.name != ep_dialect:
+                    raise util.CommandError(
+                        f"Entry point {entrypoint.name!r} in group"
+                        f" 'alembic.dialects' references {loaded!r}, which"
+                        f" has __dialect__ {ep_dialect!r};"
+                        f" expected {dialect.name!r}"
                     )
                 ep_cls = _entrypoint_cache[dialect.name] = loaded
                 break
