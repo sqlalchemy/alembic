@@ -16,7 +16,7 @@ route is to use the higher level functions given by :ref:`alembic.operations.top
 Implementations for Third Party Dialects
 ========================================
 
-Alembic selects a :class:`.DefaultImpl` based on the name of the SQLAlchemy
+Alembic selects a :class:`.BaseImpl` based on the name of the SQLAlchemy
 dialect being used. If an implementation does not exist for a dialect,
 Alembic will raise :class:`.NoSuchDialectError`. Third-party SQLAlchemy
 libraries are therefore encouraged to implement their own
