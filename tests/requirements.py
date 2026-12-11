@@ -405,6 +405,13 @@ class DefaultRequirements(SuiteRequirements):
         )
 
     @property
+    def sqlalchemy_2_0_41(self):
+        return exclusions.skip_if(
+            lambda config: not sqla_compat.sqla_2_0_41,
+            "SQLAlchemy 2.0.41 or greater required",
+        )
+
+    @property
     def nulls_not_distinct_sa(self):
         def _has_nulls_not_distinct():
             try:

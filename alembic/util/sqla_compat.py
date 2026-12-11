@@ -71,7 +71,8 @@ def _safe_int(value: str) -> int | str:
 _vers = tuple(
     [_safe_int(x) for x in re.findall(r"(\d+|[abc]\d)", __version__)]
 )
-sqla_2_0_25 = _vers >= (2, 25)
+sqla_2_0_25 = _vers >= (2, 0, 25)
+sqla_2_0_41 = _vers >= (2, 0, 41)
 sqla_2_1 = _vers >= (2, 1)
 sqlalchemy_version = __version__
 
