@@ -220,19 +220,11 @@ class BaseImpl:
             chosen_cls = existing_cls.resolve_registration_conflict(ep_cls)
         if chosen_cls is None:
             util.warn(
-                "Dialect %s has an implementation %r available"
-                " via entry point, however, implementation"
-                " %r was already registered."
-                " %r will be used. To silence this warning,"
-                " subclass %r or remove %r."
-                % (
-                    dialect.name,
-                    ep_cls,
-                    existing_cls,
-                    existing_cls,
-                    ep_cls,
-                    existing_cls,
-                )
+                f"Dialect {dialect.name} has an implementation {ep_cls!r}"
+                " available via entry point, however, implementation"
+                f" {existing_cls!r} was already registered."
+                f" {existing_cls!r} will be used. To silence this warning,"
+                f" subclass {ep_cls!r} or remove {existing_cls!r}."
             )
             chosen_cls = existing_cls
         return chosen_cls
