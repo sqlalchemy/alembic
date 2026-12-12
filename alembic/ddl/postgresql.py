@@ -157,7 +157,7 @@ class PostgresqlImpl(DefaultImpl):
         if isinstance(metadata_default, str):
             if not isinstance(inspector_column.type, (Numeric, Float)):
                 metadata_default = re.sub(r"^'|'$", "", metadata_default)
-                metadata_default = f"'{metadata_default}'"
+                metadata_default = "'%s'" % metadata_default.replace("'", "''")
 
             metadata_default = literal_column(metadata_default)
 

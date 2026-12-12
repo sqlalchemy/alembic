@@ -1001,11 +1001,25 @@ class PostgresqlDefaultCompareTest(TestBase):
     def test_compare_unicode_literal(self):
         self._compare_default_roundtrip(String(), "im a default")
 
-    # TODO: will need to actually eval() the repr() and
-    # spend more effort figuring out exactly the kind of expression
-    # to use
-    def _TODO_test_compare_character_str_w_singlequote(self):
+    def test_compare_character_str_w_singlequote(self):
+        """test #1897"""
+        self._compare_default_roundtrip(String(), "it's")
+
+    def test_compare_character_str_w_doubled_singlequote(self):
         self._compare_default_roundtrip(String(), "hel''lo")
+
+    def test_compare_character_str_w_singlequote_diff(self):
+        """test #1897"""
+        self._compare_default_roundtrip(String(), "its", "it's")
+
+    def test_compare_character_str_w_quoted_expression_diff(self):
+        """test #1897
+
+        a default containing quotes that would evaluate to a true
+        expression if not escaped is still compared as a plain string
+
+        """
+        self._compare_default_roundtrip(String(), "different", "x' OR 'a'='a")
 
     def test_compare_character_str(self):
         self._compare_default_roundtrip(String(), "hello")
