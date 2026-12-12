@@ -1,0 +1,11 @@
+.. change::
+    :tags: feature, environment
+    :tickets: 1893
+
+    Added :paramref:`.EnvironmentContext.configure.version_table_column_length`,
+    which sets the length of the ``version_num`` column when the Alembic
+    version table is first created (default 32, or ``None`` for no limit).
+    Revision identifiers that do not fit in the version table column now
+    raise an actionable error before the migration step runs, instead of
+    failing with a database truncation error after the migration body has
+    executed.

@@ -16,6 +16,7 @@ from typing import cast
 from typing import Optional
 from typing import TYPE_CHECKING
 
+from sqlalchemy import inspect
 from sqlalchemy import literal_column
 from sqlalchemy import select
 from sqlalchemy.engine import Engine
@@ -185,6 +186,19 @@ class MigrationContext:
         self.version_table_schema = version_table_schema = opts.get(
             "version_table_schema", None
         )
+        self.version_table_column_length = opts.get(
+            "version_table_column_length", 32
+        )
+        if self.version_table_column_length is not None and (
+            not isinstance(self.version_table_column_length, int)
+            or isinstance(self.version_table_column_length, bool)
+            or self.version_table_column_length < 1
+        ):
+            raise util.CommandError(
+                "version_table_column_length must be a positive integer or None"
+            )
+        self._version_capacity: int | None = None
+        self._version_capacity_cached = False
 
         self._start_from_rev: str | None = opts.get("starting_rev")
         self.impl = ddl.DefaultImpl.get_by_dialect(dialect)(
@@ -200,6 +214,7 @@ class MigrationContext:
             version_table=version_table,
             version_table_schema=version_table_schema,
             version_table_pk=opts.get("version_table_pk", True),
+            version_table_column_length=self.version_table_column_length,
         )
 
         log.info("Context impl %s.", self.impl.__class__.__name__)
@@ -545,6 +560,43 @@ class MigrationContext:
             self.connection, self.version_table, self.version_table_schema
         )
 
+    def _version_num_capacity(self) -> int | None:
+        """Length the ``version_num`` column can hold, or ``None`` if unbounded.
+
+        An existing version table's reflected column length is authoritative;
+        otherwise the configured ``version_table_column_length`` is what the
+        table will be created with.
+        """
+        if not self._version_capacity_cached:
+            capacity: int | None = self.version_table_column_length
+            if (
+                not self.as_sql
+                and self.connection is not None
+                and self._has_version_table()
+            ):
+                for column in inspect(self.connection).get_columns(
+                    self.version_table, schema=self.version_table_schema
+                ):
+                    if column["name"] == "version_num":
+                        capacity = column["type"].length
+                        break
+            self._version_capacity = capacity
+            self._version_capacity_cached = True
+        return self._version_capacity
+
+    def _validate_version_num(self, version_num: str) -> None:
+        capacity = self._version_num_capacity()
+        if capacity is not None and len(version_num) > capacity:
+            raise util.CommandError(
+                "Revision identifier '%s' is %d characters; the %s "
+                "version_num column holds at most %d characters. Shorten "
+                "the revision identifier or increase the version table "
+                "column length with the version_table_column_length "
+                "option (an existing version table also needs its "
+                "version_num column widened)"
+                % (version_num, len(version_num), self.version_table, capacity)
+            )
+
     def stamp(self, script_directory: ScriptDirectory, revision: str) -> None:
         """Stamp the version table with a specific revision.
 
@@ -613,6 +665,9 @@ class MigrationContext:
                     self.impl.static_output(
                         "-- Running %s" % (step.short_log,)
                     )
+                for version_num in getattr(step, "to_revisions", ()):
+                    if version_num is not None:
+                        self._validate_version_num(version_num)
                 step.migration_fn(**kw)
 
                 # previously, we wouldn't stamp per migration
@@ -705,6 +760,7 @@ class HeadMaintainer:
 
     def _insert_version(self, version: str) -> None:
         assert version not in self.heads
+        self.context._validate_version_num(version)
         self.heads.add(version)
 
         self.context.impl._exec(
@@ -738,6 +794,7 @@ class HeadMaintainer:
 
     def _update_version(self, from_: str, to_: str) -> None:
         assert to_ not in self.heads
+        self.context._validate_version_num(to_)
         self.heads.remove(from_)
         self.heads.add(to_)
 

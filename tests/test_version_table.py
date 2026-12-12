@@ -91,6 +91,105 @@ class TestMigrationContext(TestBase):
         eq_(len(context._version.primary_key), 1)
         eq_(context._version.primary_key.name, "alembic_version_pkc")
 
+    def test_config_default_version_table_column_length(self):
+        context = self.make_one(dialect_name="sqlite")
+        eq_(context._version.c.version_num.type.length, 32)
+
+    def test_config_explicit_version_table_column_length(self):
+        context = self.make_one(
+            dialect_name="sqlite", opts={"version_table_column_length": 64}
+        )
+        eq_(context._version.c.version_num.type.length, 64)
+
+    def test_config_invalid_version_table_column_length(self):
+        assert_raises_message(
+            CommandError,
+            "version_table_column_length must be a positive integer or None",
+            self.make_one,
+            dialect_name="sqlite",
+            opts={"version_table_column_length": 0},
+        )
+
+    def test_overlength_revision_insert_rejected(self):
+        context = self.make_one(
+            connection=self.connection, opts={"version_table": "version_table"}
+        )
+        version_table.create(self.connection)
+        updater = migration.HeadMaintainer(context, ())
+        assert_raises_message(
+            CommandError,
+            r"Revision identifier .* is 33 characters",
+            updater.update_to_step,
+            _up(None, "x" * 33, True),
+        )
+        eq_(context.get_current_heads(), ())
+
+    def test_overlength_revision_update_rejected(self):
+        context = self.make_one(
+            connection=self.connection, opts={"version_table": "version_table"}
+        )
+        version_table.create(self.connection)
+        self.connection.execute(version_table.insert().values(version_num="a"))
+        updater = migration.HeadMaintainer(context, ("a",))
+        assert_raises_message(
+            CommandError,
+            r"Revision identifier .* is 33 characters",
+            updater.update_to_step,
+            _up("a", "x" * 33),
+        )
+        eq_(context.get_current_heads(), ("a",))
+
+    def test_configured_longer_column_accepts_longer_revision(self):
+        context = self.make_one(
+            connection=self.connection,
+            opts={"version_table_column_length": 64},
+        )
+        context._ensure_version_table()
+        updater = migration.HeadMaintainer(context, ())
+        updater.update_to_step(_up(None, "x" * 40, True))
+        eq_(context.get_current_heads(), ("x" * 40,))
+
+    def test_existing_narrower_table_capacity_wins_over_configured_length(
+        self,
+    ):
+        version_table.create(self.connection)
+        context = self.make_one(
+            connection=self.connection,
+            opts={
+                "version_table": "version_table",
+                "version_table_column_length": 64,
+            },
+        )
+        assert_raises_message(
+            CommandError,
+            r"Revision identifier .* is 33 characters",
+            context._validate_version_num,
+            "x" * 33,
+        )
+
+    def test_run_migrations_rejects_overlength_revision_before_running_step(
+        self,
+    ):
+        version_table.create(self.connection)
+        ran = []
+        step = _up(None, "x" * 33, True)
+        step.migration_fn = lambda **kw: ran.append(True)
+
+        def fn(heads, context):
+            yield step
+
+        context = self.make_one(
+            connection=self.connection,
+            opts={"version_table": "version_table", "fn": fn},
+        )
+        assert_raises_message(
+            CommandError,
+            r"Revision identifier .* is 33 characters",
+            context.run_migrations,
+        )
+        eq_(ran, [])
+        eq_(context.get_current_heads(), ())
+
     def test_get_current_revision_doesnt_create_version_table(self):
         context = self.make_one(
             connection=self.connection, opts={"version_table": "version_table"}
@@ -398,13 +497,18 @@ class CustomVersionTableImpl(impl.DefaultImpl):
         version_table,
         version_table_schema,
         version_table_pk,
+        version_table_column_length=32,
         **kw,
     ):
         vt = Table(
             version_table,
             MetaData(),
             Column("id", Integer, autoincrement=True),
-            Column("version_num", String(32), nullable=False),
+            Column(
+                "version_num",
+                String(version_table_column_length),
+                nullable=False,
+            ),
             schema=version_table_schema,
         )
         if version_table_pk:

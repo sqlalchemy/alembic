@@ -150,6 +150,7 @@ class DefaultImpl(metaclass=ImplMeta):
         version_table: str,
         version_table_schema: str | None,
         version_table_pk: bool,
+        version_table_column_length: int | None = 32,
         **kw: Any,
     ) -> Table:
         """Generate a :class:`.Table` object which will be used as the
@@ -162,11 +163,20 @@ class DefaultImpl(metaclass=ImplMeta):
 
         .. versionadded:: 1.14
 
+        .. versionchanged:: 1.21.0 Added the ``version_table_column_length``
+           parameter, which sets the length of the ``version_num`` column
+           when the table is first created; ``None`` creates the column
+           without a length limit.
+
         """
         vt = Table(
             version_table,
             MetaData(),
-            Column("version_num", String(32), nullable=False),
+            Column(
+                "version_num",
+                String(version_table_column_length),
+                nullable=False,
+            ),
             schema=version_table_schema,
         )
         if version_table_pk:

@@ -557,6 +557,14 @@ class EnvironmentContext(util.ModuleClsProxy):
          only takes effect when the table is first created.
          Defaults to True; setting to False should not be necessary and is
          here for backwards compatibility reasons.
+        :param version_table_column_length: length of the ``version_num``
+         column of the Alembic version table, used when the table is first
+         created.  Defaults to 32; revision identifiers longer than this
+         cannot be recorded in the version table.  Use a larger value for
+         longer descriptive revision identifiers, or ``None`` for a column
+         without a length limit.  This only takes effect when the table is
+         first created; widen ``version_num`` in an existing version table
+         separately.
         :param on_version_apply: a callable or collection of callables to be
             run for each migration step.
             The callables will be run in the order they are given, once for
