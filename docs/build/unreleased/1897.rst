@@ -1,0 +1,12 @@
+.. change::
+    :tags: bug, autogenerate, postgresql
+    :tickets: 1897
+
+    Fixed an issue in the PostgreSQL server default comparison where single
+    quotes in a plain string server default were not escaped when the
+    default was rendered into the comparison query sent to the database.
+    As a result, a default such as ``"it's"`` would cause a syntax error
+    during autogenerate. A default whose quotes happened to form a SQL
+    expression that evaluated to true would also cause a changed default to
+    go undetected. Single quotes are now doubled, the same way they are when
+    the default is rendered in DDL. Pull request courtesy Affan Nizami.
