@@ -277,12 +277,12 @@ class MySQLOpTest(TestBase):
             nullable=False,
             existing_type=String(50),
             type_=VARCHAR(
-                50, charset="utf8mb4", collation="utf8mb4/utf8mb4_unicode_ci"
+                50, charset="utf8mb4", collation="utf8mb4_unicode_ci"
             ),
         )
         context.assert_(
             "ALTER TABLE t1 MODIFY c1 VARCHAR(50) "
-            "CHARACTER SET utf8mb4 COLLATE utf8mb4/utf8mb4_unicode_ci NOT NULL"
+            "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL"
         )
 
     def test_col_not_nullable(self):
