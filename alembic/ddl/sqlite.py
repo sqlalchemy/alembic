@@ -155,7 +155,7 @@ class SQLiteImpl(DefaultImpl):
         if self._guess_if_default_is_unparenthesized_sql_expr(
             column_info.get("default", None)
         ):
-            column_info["default"] = "(%s)" % (column_info["default"],)
+            column_info["default"] = f"({column_info['default']})"
 
     def render_ddl_sql_expr(
         self, expr: ClauseElement, is_server_default: bool = False, **kw
@@ -170,7 +170,7 @@ class SQLiteImpl(DefaultImpl):
             is_server_default
             and self._guess_if_default_is_unparenthesized_sql_expr(str_expr)
         ):
-            str_expr = "(%s)" % (str_expr,)
+            str_expr = f"({str_expr})"
         return str_expr
 
     def cast_for_batch_migrate(

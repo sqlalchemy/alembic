@@ -58,7 +58,7 @@ def flag_combinations(*combinations):
             + tuple(d.get(k, False) for k in keys)
             for d in combinations
         ],
-        id_="i" + ("a" * len(keys)),
+        id_=f"i{'a' * len(keys)}",
         argnames=",".join(keys),
     )
 

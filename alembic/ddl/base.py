@@ -7,7 +7,6 @@ import functools
 from typing import Any
 from typing import Literal
 from typing import TYPE_CHECKING
-from typing import Union
 
 from sqlalchemy import exc
 from sqlalchemy import Integer
@@ -36,8 +35,8 @@ if TYPE_CHECKING:
 
     from .impl import DefaultImpl
 
-_ServerDefaultType = Union[FetchedValue, str, TextClause, ColumnElement[Any]]
-_ServerDefaultArgument = Union[_ServerDefaultType, Literal[False], None]
+_ServerDefaultType = FetchedValue | str | TextClause | ColumnElement[Any]
+_ServerDefaultArgument = _ServerDefaultType | Literal[False] | None
 
 
 class AlterTable(DDLElement):
@@ -238,7 +237,7 @@ def visit_column_type(element: ColumnType, compiler: DDLCompiler, **kw) -> str:
     return "%s %s %s" % (
         alter_table(compiler, element.table_name, element.schema),
         alter_column(compiler, element.column_name),
-        "TYPE %s" % format_type(compiler, element.type_),
+        f"TYPE {format_type(compiler, element.type_)}",
     )
 
 
@@ -259,7 +258,7 @@ def visit_column_default(
         alter_table(compiler, element.table_name, element.schema),
         alter_column(compiler, element.column_name),
         (
-            "SET DEFAULT %s" % format_server_default(compiler, element.default)
+            f"SET DEFAULT {format_server_default(compiler, element.default)}"
             if element.default is not None
             else "DROP DEFAULT"
         ),
@@ -305,7 +304,7 @@ def format_table_name(
 ) -> quoted_name | str:
     quote = functools.partial(compiler.preparer.quote)
     if schema:
-        return quote_dotted(schema, quote) + "." + quote(name)
+        return f"{quote_dotted(schema, quote)}.{quote(name)}"
     else:
         return quote(name)
 
@@ -338,7 +337,7 @@ def alter_table(
     name: str,
     schema: str | None,
 ) -> str:
-    return "ALTER TABLE %s" % format_table_name(compiler, name, schema)
+    return f"ALTER TABLE {format_table_name(compiler, name, schema)}"
 
 
 def drop_column(
@@ -351,7 +350,7 @@ def drop_column(
 
 
 def alter_column(compiler: DDLCompiler, name: str) -> str:
-    return "ALTER COLUMN %s" % format_column_name(compiler, name)
+    return f"ALTER COLUMN {format_column_name(compiler, name)}"
 
 
 def add_column(
@@ -393,9 +392,9 @@ def add_column(
         else:
             table_name = compiler.preparer.quote(ref_table.name)
 
-        text += " REFERENCES %s (%s)" % (
-            table_name,
-            compiler.preparer.quote(ref_col.name),
+        text += (
+            f" REFERENCES {table_name} "
+            f"({compiler.preparer.quote(ref_col.name)})"
         )
         text += compiler.define_constraint_match(fk.constraint)
         text += compiler.define_constraint_cascades(fk.constraint)
@@ -405,6 +404,6 @@ def add_column(
         compiler.process(constraint) for constraint in column.constraints
     )
     if const:
-        text += " " + const
+        text += f" {const}"
 
     return text

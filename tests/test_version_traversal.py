@@ -105,14 +105,14 @@ class RevisionPathTest(MigrationTest):
         )
 
         self._assert_upgrade(
-            "%s+2" % self.b.revision,
+            f"{self.b.revision}+2",
             self.a.revision,
             [self.up_(self.b), self.up_(self.c), self.up_(self.d)],
             {self.d.revision},
         )
 
         self._assert_upgrade(
-            "%s-2" % self.d.revision,
+            f"{self.d.revision}-2",
             self.a.revision,
             [self.up_(self.b)],
             {self.b.revision},
@@ -163,14 +163,14 @@ class RevisionPathTest(MigrationTest):
         )
 
         self._assert_downgrade(
-            "%s+2" % self.a.revision,
+            f"{self.a.revision}+2",
             self.d.revision,
             [self.down_(self.d)],
             {self.c.revision},
         )
 
         self._assert_downgrade(
-            "%s-2" % self.c.revision,
+            f"{self.c.revision}-2",
             self.d.revision,
             [self.down_(self.d), self.down_(self.c), self.down_(self.b)],
             {self.a.revision},

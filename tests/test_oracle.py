@@ -300,7 +300,7 @@ class IdentityTest(AutogenFixtureTest, TestBase):
             ),
         )
         qualification = self._identity_qualification(kw)
-        options = " (%s)" % text if text else ""
+        options = f" ({text})" if text else ""
         context.assert_(
             "ALTER TABLE t1 ADD some_column "
             "INTEGER GENERATED %s AS IDENTITY%s" % (qualification, options)
@@ -325,7 +325,7 @@ class IdentityTest(AutogenFixtureTest, TestBase):
             existing_server_default=None,
         )
         qualification = self._identity_qualification(kw)
-        options = " (%s)" % text if text else ""
+        options = f" ({text})" if text else ""
         context.assert_(
             "ALTER TABLE t1 MODIFY some_column "
             "GENERATED %s AS IDENTITY%s" % (qualification, options)
@@ -394,7 +394,7 @@ class IdentityTest(AutogenFixtureTest, TestBase):
         )
 
         qualification = self._identity_qualification(updated)
-        options = " (%s)" % text if text else ""
+        options = f" ({text})" if text else ""
         context.assert_(
             "ALTER TABLE t1 MODIFY some_column "
             "GENERATED %s AS IDENTITY%s" % (qualification, options)

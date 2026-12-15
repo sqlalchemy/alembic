@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Awaitable
+from collections.abc import Callable
 from collections.abc import Iterator
 from collections.abc import Mapping
 from collections.abc import Sequence  # noqa
@@ -10,7 +11,6 @@ from contextlib import contextmanager
 import re
 import textwrap
 from typing import Any
-from typing import Callable
 from typing import List  # noqa
 from typing import NoReturn
 from typing import overload
@@ -153,7 +153,7 @@ class AbstractOperations(util.ModuleClsProxy):
                 spec[1],
                 spec[2],
                 defaulted_vals,
-                formatvalue=lambda x: "=" + x,
+                formatvalue=lambda x: f"={x}",
                 formatannotation=formatannotation_fwdref,
             )
 
@@ -163,20 +163,10 @@ class AbstractOperations(util.ModuleClsProxy):
                 args,
             )
 
-            func_text = textwrap.dedent(
-                """\
-            def %(name)s%(args)s:
-                %(doc)r
-                return op_cls.%(source_name)s%(apply_kw)s
-            """
-                % {
-                    "name": name,
-                    "source_name": source_name,
-                    "args": args,
-                    "apply_kw": apply_kw,
-                    "doc": fn.__doc__,
-                }
-            )
+            func_text = textwrap.dedent(f"""            def {name}{args}:
+                {fn.__doc__!r}
+                return op_cls.{source_name}{apply_kw}
+            """)
 
             globals_ = dict(globals())
             globals_.update({"op_cls": op_cls})
@@ -1722,8 +1712,8 @@ class BatchOperations(AbstractOperations):
 
     def _noop(self, operation: Any) -> NoReturn:
         raise NotImplementedError(
-            "The %s method does not apply to a batch table alter operation."
-            % operation
+            f"The {operation} method does not apply to a batch "
+            "table alter operation."
         )
 
     if TYPE_CHECKING:

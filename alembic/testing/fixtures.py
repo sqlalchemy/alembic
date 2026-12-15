@@ -202,7 +202,7 @@ def capture_engine_context_buffer(
 
     @event.listens_for(conn, "before_cursor_execute")
     def bce(conn, cursor, statement, parameters, context, executemany):
-        buf.write(statement + "\n")
+        buf.write(f"{statement}\n")
 
     kw.update({"connection": conn})
     conf = EnvironmentContext.configure
@@ -263,10 +263,9 @@ def op_fixture(
                 if re.sub(r"[\n\t]", "", sql) in stmt:
                     return
             else:
-                assert False, "Could not locate fragment %r in %r" % (
-                    sql,
-                    buf.lines,
-                )
+                assert (
+                    False
+                ), f"Could not locate fragment {sql!r} in {buf.lines!r}"
 
     if as_sql:
         opts["as_sql"] = as_sql
@@ -317,14 +316,14 @@ class AlterColRoundTripFixture:
         c2 = Column("q", t2)
         assert not self.ctx.impl.compare_type(
             c1, c2
-        ), "Type objects %r and %r didn't compare as equivalent" % (t1, t2)
+        ), f"Type objects {t1!r} and {t2!r} didn't compare as equivalent"
 
     def _compare_server_default(self, t1, s1, t2, s2):
         c1 = Column("q", t1, server_default=s1)
         c2 = Column("q", t2, server_default=s2)
         assert not self.ctx.impl.compare_server_default(
             c1, c2, s2, s1
-        ), "server defaults %r and %r didn't compare as equivalent" % (s1, s2)
+        ), f"server defaults {s1!r} and {s2!r} didn't compare as equivalent"
 
     def tearDown(self):
         sqla_compat._safe_rollback_connection_transaction(self.conn)

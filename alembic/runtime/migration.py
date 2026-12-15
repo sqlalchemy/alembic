@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from collections.abc import Collection
 from collections.abc import Iterable
 from collections.abc import Iterator
@@ -11,7 +12,6 @@ from contextlib import nullcontext
 import logging
 import sys
 from typing import Any
-from typing import Callable
 from typing import cast
 from typing import Optional
 from typing import TYPE_CHECKING
@@ -263,7 +263,7 @@ class MigrationContext:
             url_obj = sqla_url.make_url(url)
             dialect = url_obj.get_dialect()(**dialect_opts)
         elif dialect_name:
-            url_obj = sqla_url.make_url("%s://" % dialect_name)
+            url_obj = sqla_url.make_url(f"{dialect_name}://")
             dialect = url_obj.get_dialect()(**dialect_opts)
         elif not dialect:
             raise Exception("Connection, url, or dialect_name is required.")
@@ -610,9 +610,7 @@ class MigrationContext:
                     self._version.create(self.connection)
                 log.info("Running %s", step)
                 if self.as_sql:
-                    self.impl.static_output(
-                        "-- Running %s" % (step.short_log,)
-                    )
+                    self.impl.static_output(f"-- Running {step.short_log}")
                 step.migration_fn(**kw)
 
                 # previously, we wouldn't stamp per migration
@@ -709,7 +707,7 @@ class HeadMaintainer:
 
         self.context.impl._exec(
             self.context._version.insert().values(
-                version_num=literal_column("'%s'" % version)
+                version_num=literal_column(f"'{version}'")
             )
         )
 
@@ -719,7 +717,7 @@ class HeadMaintainer:
         ret = self.context.impl._exec(
             self.context._version.delete().where(
                 self.context._version.c.version_num
-                == literal_column("'%s'" % version)
+                == literal_column(f"'{version}'")
             )
         )
 
@@ -743,10 +741,10 @@ class HeadMaintainer:
 
         ret = self.context.impl._exec(
             self.context._version.update()
-            .values(version_num=literal_column("'%s'" % to_))
+            .values(version_num=literal_column(f"'{to_}'"))
             .where(
                 self.context._version.c.version_num
-                == literal_column("'%s'" % from_)
+                == literal_column(f"'{from_}'")
             )
         )
 

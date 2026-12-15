@@ -1284,7 +1284,7 @@ class LargeMapTest(DownIterateTest):
     def test_all(self):
         raw = [r for r in self.map._revision_map.values() if r is not None]
 
-        revs = [rev for rev in self.map.iterate_revisions("heads", "base")]
+        revs = [*self.map.iterate_revisions("heads", "base")]
 
         eq_(set(raw), set(revs))
 
@@ -1337,15 +1337,14 @@ class InvalidRevisionMapTest(TestBase):
         self._assert_raises_revision_map(
             map_,
             LoopDetected,
-            r"^Self-loop is detected in revisions \(%s\)$" % revision,
+            rf"^Self-loop is detected in revisions \({revision}\)$",
         )
 
     def _assert_raises_revision_map_dep_loop(self, map_, revision):
         self._assert_raises_revision_map(
             map_,
             DependencyLoopDetected,
-            r"^Dependency self-loop is detected in revisions \(%s\)$"
-            % revision,
+            rf"^Dependency self-loop is detected in revisions \({revision}\)$",
         )
 
     def _assert_raises_revision_map_cycle(self, map_, revisions):

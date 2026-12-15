@@ -2,15 +2,15 @@
 # ### imports are manually managed
 from __future__ import annotations
 
+from collections.abc import Awaitable
+from collections.abc import Callable
+from collections.abc import Iterator
+from collections.abc import Mapping
+from collections.abc import Sequence
 from contextlib import contextmanager
 from typing import Any
-from typing import Awaitable
-from typing import Callable
-from typing import Iterator
 from typing import Literal
-from typing import Mapping
 from typing import overload
-from typing import Sequence
 from typing import TYPE_CHECKING
 from typing import TypeVar
 

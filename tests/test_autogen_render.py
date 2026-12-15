@@ -1485,7 +1485,7 @@ class AutogenRenderTest(TestBase):
             autogenerate.render._render_server_default(
                 c.server_default, self.autogen_context
             ),
-            "sa.text(%r)" % default,
+            f"sa.text({default!r})",
         )
 
     def test_render_col_with_server_default(self):
@@ -1561,12 +1561,12 @@ class AutogenRenderTest(TestBase):
                 elif obj.name == "q":
                     return False
                 else:
-                    return "col(%s)" % obj.name
+                    return f"col({obj.name})"
             if type_ == "type" and isinstance(obj, MySpecialType):
                 context.imports.add("from mypackage import MySpecialType")
                 return "MySpecialType()"
 
-            return "render:%s" % type_
+            return f"render:{type_}"
 
         self.autogen_context.opts.update(
             render_item=render, alembic_module_prefix="sa."
@@ -2006,7 +2006,7 @@ class AutogenRenderTest(TestBase):
         eq_ignore_whitespace(
             autogenerate.render_op_text(self.autogen_context, op_obj),
             "op.create_unique_constraint(None, 't', ['c'], "
-            "schema=%r)" % "\u0411\u0435\u0437",
+            "schema='\u0411\u0435\u0437')",
         )
 
     def test_render_modify_nullable_w_default(self):

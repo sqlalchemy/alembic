@@ -141,44 +141,44 @@ finally:
 
     def test_history_num_range(self):
         self.cfg.stdout = buf = self._buf_fixture()
-        command.history(self.cfg, "%s:%s" % (self.a, self.b), verbose=True)
+        command.history(self.cfg, f"{self.a}:{self.b}", verbose=True)
         self._eq_cmd_output(buf, [self.b, self.a])
 
     def test_history_num_range_environment(self):
         self.cfg.stdout = buf = self._buf_fixture()
         self.cfg.set_main_option("revision_environment", "true")
-        command.history(self.cfg, "%s:%s" % (self.a, self.b), verbose=True)
+        command.history(self.cfg, f"{self.a}:{self.b}", verbose=True)
         self._eq_cmd_output(buf, [self.b, self.a], env_token=True)
 
     def test_history_base_to_num(self):
         self.cfg.stdout = buf = self._buf_fixture()
-        command.history(self.cfg, ":%s" % (self.b), verbose=True)
+        command.history(self.cfg, f":{self.b}", verbose=True)
         self._eq_cmd_output(buf, [self.b, self.a])
 
     def test_history_num_to_head(self):
         self.cfg.stdout = buf = self._buf_fixture()
-        command.history(self.cfg, "%s:" % (self.a), verbose=True)
+        command.history(self.cfg, f"{self.a}:", verbose=True)
         self._eq_cmd_output(buf, [self.c, self.b, self.a])
 
     def test_history_num_to_head_environment(self):
         self.cfg.stdout = buf = self._buf_fixture()
         self.cfg.set_main_option("revision_environment", "true")
-        command.history(self.cfg, "%s:" % (self.a), verbose=True)
+        command.history(self.cfg, f"{self.a}:", verbose=True)
         self._eq_cmd_output(buf, [self.c, self.b, self.a], env_token=True)
 
     def test_history_num_plus_relative(self):
         self.cfg.stdout = buf = self._buf_fixture()
-        command.history(self.cfg, "%s:+2" % (self.a), verbose=True)
+        command.history(self.cfg, f"{self.a}:+2", verbose=True)
         self._eq_cmd_output(buf, [self.c, self.b, self.a])
 
     def test_history_relative_to_num(self):
         self.cfg.stdout = buf = self._buf_fixture()
-        command.history(self.cfg, "-2:%s" % (self.c), verbose=True)
+        command.history(self.cfg, f"-2:{self.c}", verbose=True)
         self._eq_cmd_output(buf, [self.c, self.b, self.a])
 
     def test_history_too_large_relative_to_num(self):
         self.cfg.stdout = buf = self._buf_fixture()
-        command.history(self.cfg, "-5:%s" % (self.c), verbose=True)
+        command.history(self.cfg, f"-5:{self.c}", verbose=True)
         self._eq_cmd_output(buf, [self.c, self.b, self.a])
 
     def test_history_current_to_head_as_b(self):
@@ -419,7 +419,7 @@ class RevisionTest(TestBase):
         clear_staging_env()
 
     def _env_fixture(self, version_table_pk=True):
-        env_file_fixture("""
+        env_file_fixture(f"""
 
 from sqlalchemy import MetaData, engine_from_config
 target_metadata = MetaData()
@@ -432,7 +432,7 @@ connection = engine.connect()
 
 context.configure(
     connection=connection, target_metadata=target_metadata,
-    version_table_pk=%r
+    version_table_pk={version_table_pk!r}
 )
 
 try:
@@ -442,7 +442,7 @@ finally:
     connection.close()
     engine.dispose()
 
-""" % (version_table_pk,))
+""")
 
     def test_create_rev_plain_db_not_up_to_date(self):
         self._env_fixture()
@@ -525,9 +525,7 @@ finally:
             assert_raises(
                 sqla_exc.IntegrityError,
                 conn.execute,
-                text(
-                    "insert into alembic_version values ('%s')" % r2.revision
-                ),
+                text(f"insert into alembic_version values ('{r2.revision}')"),
             )
 
     def test_err_correctly_raised_on_dupe_rows_no_pk(self):
@@ -538,7 +536,7 @@ finally:
         command.upgrade(self.cfg, "head")
         with db.begin() as conn:
             conn.execute(
-                text("insert into alembic_version values ('%s')" % r2.revision)
+                text(f"insert into alembic_version values ('{r2.revision}')")
             )
         assert_raises_message(
             util.CommandError,
@@ -817,7 +815,7 @@ class StampMultipleRootsTest(TestBase, _StampTest):
 
     def test_sql_stamp_single_head(self):
         with capture_context_buffer() as buf:
-            command.stamp(self.cfg, ["%s@head" % self.c1], sql=True)
+            command.stamp(self.cfg, [f"{self.c1}@head"], sql=True)
 
         self._assert_sql(buf.getvalue(), None, {self.c1})
 
@@ -855,7 +853,7 @@ class StampMultipleHeadsTest(TestBase, _StampTest):
         with capture_context_buffer() as buf:
             command.stamp(
                 self.cfg,
-                ["base:%s" % self.a, "base:%s" % self.e, "base:%s" % self.f],
+                [f"base:{self.a}", f"base:{self.e}", f"base:{self.f}"],
                 sql=True,
             )
 
@@ -889,9 +887,9 @@ class StampMultipleHeadsTest(TestBase, _StampTest):
             command.stamp(
                 self.cfg,
                 [
-                    "%s:%s" % (self.b, self.c),
-                    "%s:%s" % (self.b, self.e),
-                    "%s:%s" % (self.b, self.f),
+                    f"{self.b}:{self.c}",
+                    f"{self.b}:{self.e}",
+                    f"{self.b}:{self.f}",
                 ],
                 sql=True,
             )
@@ -900,7 +898,7 @@ class StampMultipleHeadsTest(TestBase, _StampTest):
 
     def test_sql_stamp_heads_symbolic(self):
         with capture_context_buffer() as buf:
-            command.stamp(self.cfg, ["%s:heads" % self.b], sql=True)
+            command.stamp(self.cfg, [f"{self.b}:heads"], sql=True)
 
         self._assert_sql(buf.getvalue(), self.b, {self.c, self.e, self.f})
 
@@ -911,7 +909,7 @@ class StampMultipleHeadsTest(TestBase, _StampTest):
             "starting revision at a time",
             command.stamp,
             self.cfg,
-            ["%s:%s" % (self.b, self.c), "%s:%s" % (self.a, self.e)],
+            [f"{self.b}:{self.c}", f"{self.a}:{self.e}"],
             sql=True,
         )
 
@@ -965,7 +963,7 @@ class UpgradeDowngradeStampTest(TestBase):
 
     def test_version_from_middle_update(self):
         with capture_context_buffer() as buf:
-            command.upgrade(self.cfg, "%s:%s" % (self.b, self.c), sql=True)
+            command.upgrade(self.cfg, f"{self.b}:{self.c}", sql=True)
         assert "CREATE TABLE alembic_version" not in buf.getvalue()
         assert "UPDATE alembic_version" in buf.getvalue()
         assert "CREATE STEP 1" not in buf.getvalue()
@@ -974,7 +972,7 @@ class UpgradeDowngradeStampTest(TestBase):
 
     def test_version_to_none(self):
         with capture_context_buffer() as buf:
-            command.downgrade(self.cfg, "%s:base" % self.c, sql=True)
+            command.downgrade(self.cfg, f"{self.c}:base", sql=True)
         assert "CREATE TABLE alembic_version" not in buf.getvalue()
         assert "INSERT INTO alembic_version" not in buf.getvalue()
         # offline mode no longer drops the version table, matching online
@@ -993,7 +991,7 @@ class UpgradeDowngradeStampTest(TestBase):
 
     def test_version_to_middle(self):
         with capture_context_buffer() as buf:
-            command.downgrade(self.cfg, "%s:%s" % (self.c, self.a), sql=True)
+            command.downgrade(self.cfg, f"{self.c}:{self.a}", sql=True)
         assert "CREATE TABLE alembic_version" not in buf.getvalue()
         assert "INSERT INTO alembic_version" not in buf.getvalue()
         assert "DROP TABLE alembic_version" not in buf.getvalue()
@@ -1021,7 +1019,7 @@ class UpgradeDowngradeStampTest(TestBase):
 
     def test_sql_stamp_from_rev(self):
         with capture_context_buffer() as buf:
-            command.stamp(self.cfg, "%s:head" % self.a, sql=True)
+            command.stamp(self.cfg, f"{self.a}:head", sql=True)
         assert (
             "UPDATE alembic_version "
             "SET version_num='%s' "
@@ -1030,7 +1028,7 @@ class UpgradeDowngradeStampTest(TestBase):
 
     def test_sql_stamp_from_partial_rev(self):
         with capture_context_buffer() as buf:
-            command.stamp(self.cfg, "%s:head" % self.a[0:7], sql=True)
+            command.stamp(self.cfg, f"{self.a[0:7]}:head", sql=True)
         assert (
             "UPDATE alembic_version "
             "SET version_num='%s' "
@@ -1041,7 +1039,7 @@ class UpgradeDowngradeStampTest(TestBase):
         with capture_context_buffer() as buf:
             command.stamp(self.cfg, revision="head", sql=True)
         assert (
-            "INSERT INTO alembic_version (version_num) VALUES ('%s')" % self.c
+            f"INSERT INTO alembic_version (version_num) VALUES ('{self.c}')"
             in buf.getvalue()
         )
 
@@ -1051,7 +1049,7 @@ class UpgradeDowngradeStampTest(TestBase):
         with capture_context_buffer() as buf:
             cmd.run_cmd(self.cfg, options)
         assert (
-            "INSERT INTO alembic_version (version_num) VALUES ('%s')" % self.c
+            f"INSERT INTO alembic_version (version_num) VALUES ('{self.c}')"
             in buf.getvalue()
         )
 
@@ -1064,11 +1062,11 @@ class UpgradeDowngradeStampTest(TestBase):
         # conflicting heads into the table.   The test here is only to test
         # that the revisions are passed as a list.
         assert (
-            "INSERT INTO alembic_version (version_num) VALUES ('%s')" % self.b
+            f"INSERT INTO alembic_version (version_num) VALUES ('{self.b}')"
             in buf.getvalue()
         )
         assert (
-            "INSERT INTO alembic_version (version_num) VALUES ('%s')" % self.c
+            f"INSERT INTO alembic_version (version_num) VALUES ('{self.c}')"
             in buf.getvalue()
         )
 
@@ -1087,19 +1085,19 @@ class LiveStampTest(TestBase):
         write_script(
             script,
             a,
-            """
-revision = '%s'
+            f"""
+revision = '{a}'
 down_revision = None
-""" % a,
+""",
         )
         script.generate_revision(b, None, refresh=True)
         write_script(
             script,
             b,
-            """
-revision = '%s'
-down_revision = '%s'
-""" % (b, a),
+            f"""
+revision = '{b}'
+down_revision = '{a}'
+""",
         )
 
     def tearDown(self):
@@ -1392,7 +1390,7 @@ class CommandLineTest(TestBase):
 
                             # not too long
                             assert len(help_text) < 80
-        assert not commands, "Commands without help text: %s" % commands
+        assert not commands, f"Commands without help text: {commands}"
 
     def test_init_file_exists_and_is_not_empty(self):
         with (
@@ -1404,7 +1402,7 @@ class CommandLineTest(TestBase):
             directory = "alembic"
             assert_raises_message(
                 util.CommandError,
-                "Directory %s already exists and is not empty" % directory,
+                f"Directory {directory} already exists and is not empty",
                 command.init,
                 self.cfg,
                 directory=directory,

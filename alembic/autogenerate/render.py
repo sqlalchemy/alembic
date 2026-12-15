@@ -187,13 +187,13 @@ def _render_create_table_comment(
     return templ.format(
         prefix=_alembic_autogenerate_prefix(autogen_context),
         tname=op.table_name,
-        comment="%r" % op.comment if op.comment is not None else None,
+        comment=f"{op.comment!r}" if op.comment is not None else None,
         existing=(
-            "%r" % op.existing_comment
+            f"{op.existing_comment!r}"
             if op.existing_comment is not None
             else None
         ),
-        schema="'%s'" % op.schema if op.schema is not None else None,
+        schema=f"'{op.schema}'" if op.schema is not None else None,
         indent="    ",
     )
 
@@ -220,11 +220,11 @@ def _render_drop_table_comment(
         prefix=_alembic_autogenerate_prefix(autogen_context),
         tname=op.table_name,
         existing=(
-            "%r" % op.existing_comment
+            f"{op.existing_comment!r}"
             if op.existing_comment is not None
             else None
         ),
-        schema="'%s'" % op.schema if op.schema is not None else None,
+        schema=f"'{op.schema}'" if op.schema is not None else None,
         indent="    ",
     )
 
@@ -252,10 +252,9 @@ def _add_table(autogen_context: AutogenContext, op: ops.CreateTableOp) -> str:
         ]
     )
 
+    args_str = ",\n".join(args)
     if len(args) > MAX_PYTHON_ARGS:
-        args_str = "*[" + ",\n".join(args) + "]"
-    else:
-        args_str = ",\n".join(args)
+        args_str = f"*[{args_str}]"
 
     text = "%(prefix)screate_table(%(tablename)r,\n%(args)s" % {
         "tablename": _ident(op.table_name),
@@ -263,25 +262,25 @@ def _add_table(autogen_context: AutogenContext, op: ops.CreateTableOp) -> str:
         "args": args_str,
     }
     if op.schema:
-        text += ",\nschema=%r" % _ident(op.schema)
+        text += f",\nschema={_ident(op.schema)!r}"
 
     comment = table.comment
     if comment is not None:
-        text += ",\ncomment=%r" % _ident(comment)
+        text += f",\ncomment={_ident(comment)!r}"
 
     info = table.info
     if info:
         text += f",\ninfo={info!r}"
 
     for k in sorted(op.kw):
-        text += ",\n%s=%r" % (k.replace(" ", "_"), op.kw[k])
+        text += f",\n{k.replace(' ', '_')}={op.kw[k]!r}"
 
     if table._prefixes:
-        prefixes = ", ".join("'%s'" % p for p in table._prefixes)
-        text += ",\nprefixes=[%s]" % prefixes
+        prefixes = ", ".join(f"'{p}'" for p in table._prefixes)
+        text += f",\nprefixes=[{prefixes}]"
 
     if op.if_not_exists is not None:
-        text += ",\nif_not_exists=%r" % bool(op.if_not_exists)
+        text += f",\nif_not_exists={bool(op.if_not_exists)!r}"
 
     text += "\n)"
     return text
@@ -294,10 +293,10 @@ def _drop_table(autogen_context: AutogenContext, op: ops.DropTableOp) -> str:
         "tname": _ident(op.table_name),
     }
     if op.schema:
-        text += ", schema=%r" % _ident(op.schema)
+        text += f", schema={_ident(op.schema)!r}"
 
     if op.if_exists is not None:
-        text += ", if_exists=%r" % bool(op.if_exists)
+        text += f", if_exists={bool(op.if_exists)!r}"
 
     text += ")"
     return text
@@ -333,7 +332,7 @@ def _add_index(autogen_context: AutogenContext, op: ops.CreateIndexOp) -> str:
 
     opts = _render_dialect_kwargs_items(autogen_context, index.dialect_kwargs)
     if op.if_not_exists is not None:
-        opts.append("if_not_exists=%r" % bool(op.if_not_exists))
+        opts.append(f"if_not_exists={bool(op.if_not_exists)!r}")
     text = tmpl % {
         "prefix": _alembic_autogenerate_prefix(autogen_context),
         "name": _render_gen_name(autogen_context, index.name),
@@ -343,11 +342,11 @@ def _add_index(autogen_context: AutogenContext, op: ops.CreateIndexOp) -> str:
         ),
         "unique": index.unique or False,
         "schema": (
-            (", schema=%r" % _ident(index.table.schema))
+            f", schema={_ident(index.table.schema)!r}"
             if index.table.schema
             else ""
         ),
-        "kwargs": ", " + ", ".join(opts) if opts else "",
+        "kwargs": f", {', '.join(opts)}" if opts else "",
     }
     return text
 
@@ -367,13 +366,13 @@ def _drop_index(autogen_context: AutogenContext, op: ops.DropIndexOp) -> str:
         )
     opts = _render_dialect_kwargs_items(autogen_context, index.dialect_kwargs)
     if op.if_exists is not None:
-        opts.append("if_exists=%r" % bool(op.if_exists))
+        opts.append(f"if_exists={bool(op.if_exists)!r}")
     text = tmpl % {
         "prefix": _alembic_autogenerate_prefix(autogen_context),
         "name": _render_gen_name(autogen_context, op.index_name),
         "table_name": _ident(op.table_name),
-        "schema": ((", schema=%r" % _ident(op.schema)) if op.schema else ""),
-        "kwargs": ", " + ", ".join(opts) if opts else "",
+        "schema": (f", schema={_ident(op.schema)!r}" if op.schema else ""),
+        "kwargs": f", {', '.join(opts)}" if opts else "",
     }
     return text
 
@@ -417,7 +416,7 @@ def _add_fk_constraint(
         if k in op.kw:
             value = op.kw[k]
             if value is not None:
-                args.append("%s=%r" % (k, value))
+                args.append(f"{k}={value!r}")
 
     dialect_kwargs = _render_dialect_kwargs_items(
         autogen_context, constraint.dialect_kwargs
@@ -427,7 +426,7 @@ def _add_fk_constraint(
         "prefix": _alembic_autogenerate_prefix(autogen_context),
         "args": ", ".join(args),
         "dialect_kwargs": (
-            ", " + ", ".join(dialect_kwargs) if dialect_kwargs else ""
+            f", {', '.join(dialect_kwargs)}" if dialect_kwargs else ""
         ),
     }
 
@@ -451,7 +450,7 @@ def _add_check_constraint(
         )
     )
     if not autogen_context._has_batch and op.schema:
-        args.append("schema=%r" % _ident(op.schema))
+        args.append(f"schema={_ident(op.schema)!r}")
     args.extend(
         _render_dialect_kwargs_items(
             autogen_context, constraint.dialect_kwargs
@@ -586,28 +585,28 @@ def _alter_column(
         "cname": cname,
     }
     if existing_type is not None:
-        text += ",\n%sexisting_type=%s" % (
-            indent,
-            _repr_type(existing_type, autogen_context),
+        text += (
+            f",\n{indent}existing_type="
+            f"{_repr_type(existing_type, autogen_context)}"
         )
     if server_default is not False:
         rendered = _render_server_default(server_default, autogen_context)
-        text += ",\n%sserver_default=%s" % (indent, rendered)
+        text += f",\n{indent}server_default={rendered}"
 
     if newname is not None:
-        text += ",\n%snew_column_name=%r" % (indent, newname)
+        text += f",\n{indent}new_column_name={newname!r}"
     if type_ is not None:
-        text += ",\n%stype_=%s" % (indent, _repr_type(type_, autogen_context))
+        text += f",\n{indent}type_={_repr_type(type_, autogen_context)}"
     if nullable is not None:
-        text += ",\n%snullable=%r" % (indent, nullable)
+        text += f",\n{indent}nullable={nullable!r}"
     if comment is not False:
-        text += ",\n%scomment=%r" % (indent, comment)
+        text += f",\n{indent}comment={comment!r}"
     if existing_comment is not None:
-        text += ",\n%sexisting_comment=%r" % (indent, existing_comment)
+        text += f",\n{indent}existing_comment={existing_comment!r}"
     if nullable is None and existing_nullable is not None:
-        text += ",\n%sexisting_nullable=%r" % (indent, existing_nullable)
+        text += f",\n{indent}existing_nullable={existing_nullable!r}"
     if autoincrement is not None:
-        text += ",\n%sautoincrement=%r" % (indent, autoincrement)
+        text += f",\n{indent}autoincrement={autoincrement!r}"
     if existing_server_default and (
         server_default is False
         # an existing Identity is needed when the server default is
@@ -618,9 +617,9 @@ def _alter_column(
         rendered = _render_server_default(
             existing_server_default, autogen_context
         )
-        text += ",\n%sexisting_server_default=%s" % (indent, rendered)
+        text += f",\n{indent}existing_server_default={rendered}"
     if schema and not autogen_context._has_batch:
-        text += ",\n%sschema=%r" % (indent, schema)
+        text += f",\n{indent}schema={schema!r}"
     text += ")"
     return text
 
@@ -631,7 +630,7 @@ class _f_name:
         self.name = name
 
     def __repr__(self) -> str:
-        return "%sf(%r)" % (self.prefix, _ident(self.name))
+        return f"{self.prefix}f({_ident(self.name)!r})"
 
 
 def _ident(name: quoted_name | str | None) -> str | None:
@@ -664,12 +663,11 @@ def _render_potential_expr(
             _render_potential_expr(item, autogen_context) for item in value
         ]
         if isinstance(value, tuple):
-            return "(%s%s)" % (
-                ", ".join(rendered),
-                "," if len(rendered) == 1 else "",
+            return (
+                f"({', '.join(rendered)}{',' if len(rendered) == 1 else ''})"
             )
         else:
-            return "[%s]" % ", ".join(rendered)
+            return f"[{', '.join(rendered)}]"
 
     elif isinstance(value, sa_schema.Column):
         return repr(_ident(getattr(value, "name", None)))
@@ -686,7 +684,7 @@ def _render_potential_expr(
                 and isinstance(value, Label)
                 and type(value.name) is str
             ):
-                return value_str + f".label({value.name!r})"
+                return f"{value_str}.label({value.name!r})"
             else:
                 return value_str
         else:
@@ -736,7 +734,7 @@ def _uq_constraint(
         if not has_batch:
             args += [repr(_ident(constraint.table.name))]
         args.append(repr([_ident(col.name) for col in constraint.columns]))
-        args.extend(["%s=%r" % (k, v) for k, v in opts])
+        args.extend([f"{k}={v!r}" for k, v in opts])
         args.extend(dialect_options)
         return "%(prefix)screate_unique_constraint(%(args)s)" % {
             "prefix": _alembic_autogenerate_prefix(autogen_context),
@@ -744,7 +742,7 @@ def _uq_constraint(
         }
     else:
         args = [repr(_ident(col.name)) for col in constraint.columns]
-        args.extend(["%s=%r" % (k, v) for k, v in opts])
+        args.extend([f"{k}={v!r}" for k, v in opts])
         args.extend(dialect_options)
         return "%(prefix)sUniqueConstraint(%(args)s)" % {
             "prefix": _sqlalchemy_autogenerate_prefix(autogen_context),
@@ -755,7 +753,7 @@ def _uq_constraint(
 def _user_autogenerate_prefix(autogen_context, target):
     prefix = autogen_context.opts["user_module_prefix"]
     if prefix is None:
-        return "%s." % target.__module__
+        return f"{target.__module__}."
     else:
         return prefix
 
@@ -819,20 +817,19 @@ def _render_column(
 
     comment = column.comment
     if comment is not None:
-        opts.append(("comment", "%r" % comment))
+        opts.append(("comment", f"{comment!r}"))
 
     # TODO: for non-ascii colname, assign a "key"
     return "%(prefix)sColumn(%(name)r, %(type)s, %(args)s%(kwargs)s)" % {
         "prefix": _sqlalchemy_autogenerate_prefix(autogen_context),
         "name": _ident(column.name),
         "type": _repr_type(column.type, autogen_context),
-        "args": ", ".join([str(arg) for arg in args]) + ", " if args else "",
+        "args": f"{', '.join([str(arg) for arg in args])}, " if args else "",
         "kwargs": (
             ", ".join(
-                ["%s=%s" % (kwname, val) for kwname, val in opts]
+                [f"{kwname}={val}" for kwname, val in opts]
                 + [
-                    "%s=%s"
-                    % (key, _render_potential_expr(val, autogen_context))
+                    f"{key}={_render_potential_expr(val, autogen_context)}"
                     for key, val in column.kwargs.items()
                 ]
             )
@@ -906,9 +903,7 @@ def _render_identity(
 
 
 def _render_fetched_value(autogen_context: AutogenContext) -> str:
-    return "%(prefix)sFetchedValue()" % {
-        "prefix": _sqlalchemy_autogenerate_prefix(autogen_context),
-    }
+    return f"{_sqlalchemy_autogenerate_prefix(autogen_context)}FetchedValue()"
 
 
 def _repr_type(
@@ -937,23 +932,23 @@ def _repr_type(
         assert match is not None
         dname = match.group(1)
         if imports is not None:
-            imports.add("from sqlalchemy.dialects import %s" % dname)
+            imports.add(f"from sqlalchemy.dialects import {dname}")
         if impl_rt:
             return impl_rt
         else:
-            return "%s.%r" % (dname, type_)
+            return f"{dname}.{type_!r}"
     elif impl_rt:
         return impl_rt
     elif mod.startswith("sqlalchemy."):
-        if "_render_%s_type" % type_.__visit_name__ in globals():
-            fn = globals()["_render_%s_type" % type_.__visit_name__]
+        if f"_render_{type_.__visit_name__}_type" in globals():
+            fn = globals()[f"_render_{type_.__visit_name__}_type"]
             return fn(type_, autogen_context)
         else:
             prefix = _sqlalchemy_autogenerate_prefix(autogen_context)
-            return "%s%r" % (prefix, type_)
+            return f"{prefix}{type_!r}"
     else:
         prefix = _user_autogenerate_prefix(autogen_context, type_)
-        return "%s%r" % (prefix, type_)
+        return f"{prefix}{type_!r}"
 
 
 def _render_ARRAY_type(type_: ARRAY, autogen_context: AutogenContext) -> str:
@@ -996,20 +991,20 @@ def _render_type_w_subtype(
 
     inner_repr = re.sub(r"([\(\)])", r"\\\1", inner_repr)
     sub_type = _repr_type(getattr(type_, attrname), autogen_context)
-    outer_type = re.sub(regexp + inner_repr, r"\1%s" % sub_type, outer_repr)
+    outer_type = re.sub(regexp + inner_repr, rf"\1{sub_type}", outer_repr)
 
     if prefix:
-        return "%s%s" % (prefix, outer_type)
+        return f"{prefix}{outer_type}"
 
     mod = type(type_).__module__
     if mod.startswith("sqlalchemy.dialects"):
         match = re.match(r"sqlalchemy\.dialects\.(\w+)", mod)
         assert match is not None
         dname = match.group(1)
-        return "%s.%s" % (dname, outer_type)
+        return f"{dname}.{outer_type}"
     elif mod.startswith("sqlalchemy"):
         prefix = _sqlalchemy_autogenerate_prefix(autogen_context)
-        return "%s%s" % (prefix, outer_type)
+        return f"{prefix}{outer_type}"
     else:
         return None
 
@@ -1025,8 +1020,8 @@ def _render_constraint(
     try:
         renderer = _constraint_renderers.dispatch(constraint)
     except ValueError:
-        util.warn("No renderer is established for object %r" % constraint)
-        return "[Unknown Python object %r]" % constraint
+        util.warn(f"No renderer is established for object {constraint!r}")
+        return f"[Unknown Python object {constraint!r}]"
     else:
         return renderer(constraint, autogen_context, namespace_metadata)
 
@@ -1053,7 +1048,7 @@ def _render_primary_key(
         "prefix": _sqlalchemy_autogenerate_prefix(autogen_context),
         "args": ", ".join(
             [repr(c.name) for c in constraint.columns]
-            + ["%s=%s" % (kwname, val) for kwname, val in opts]
+            + [f"{kwname}={val}" for kwname, val in opts]
         ),
     }
 
@@ -1070,7 +1065,7 @@ def _fk_colspec(
     schema, tname, colname = sqla_compat._fk_target_tokens(fk)
 
     if metadata_schema is not None and schema is None:
-        table_fullname = "%s.%s" % (metadata_schema, tname)
+        table_fullname = f"{metadata_schema}.{tname}"
     else:
         table_fullname = sqla_compat._get_table_key(tname, schema)
 
@@ -1092,7 +1087,7 @@ def _fk_colspec(
             if col is not None:
                 colname = _ident(col.name)
 
-    colspec = "%s.%s" % (table_fullname, colname)
+    colspec = f"{table_fullname}.{colname}"
 
     return colspec
 
@@ -1152,8 +1147,7 @@ def _render_foreign_key(
                 for f in constraint.elements
             ),
             "args": ", ".join(
-                ["%s=%s" % (kwname, val) for kwname, val in opts]
-                + dialect_kwargs
+                [f"{kwname}={val}" for kwname, val in opts] + dialect_kwargs
             ),
         }
     )
@@ -1191,7 +1185,7 @@ def _render_check_constraint(
         opts.append(
             ("name", repr(_render_gen_name(autogen_context, constraint.name)))
         )
-    args = ["%s=%s" % (k, v) for k, v in opts]
+    args = [f"{k}={v}" for k, v in opts]
     args.extend(
         _render_dialect_kwargs_items(
             autogen_context, constraint.dialect_kwargs
@@ -1199,7 +1193,7 @@ def _render_check_constraint(
     )
     return "%(prefix)sCheckConstraint(%(sqltext)s%(opts)s)" % {
         "prefix": _sqlalchemy_autogenerate_prefix(autogen_context),
-        "opts": ", " + ", ".join(args) if args else "",
+        "opts": f", {', '.join(args)}" if args else "",
         "sqltext": _render_potential_expr(
             constraint.sqltext, autogen_context, wrap_in_element=False
         ),
@@ -1213,9 +1207,9 @@ def _execute_sql(autogen_context: AutogenContext, op: ops.ExecuteSQLOp) -> str:
             "Autogenerate rendering of SQL Expression language constructs "
             "not supported here; please use a plain SQL string"
         )
-    return "{prefix}execute({sqltext!r})".format(
-        prefix=_alembic_autogenerate_prefix(autogen_context),
-        sqltext=op.sqltext,
+    return (
+        f"{_alembic_autogenerate_prefix(autogen_context)}execute"
+        f"({op.sqltext!r})"
     )
 
 

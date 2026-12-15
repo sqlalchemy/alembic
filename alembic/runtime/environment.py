@@ -12,9 +12,7 @@ from typing import overload
 from typing import Protocol
 from typing import TextIO
 from typing import TYPE_CHECKING
-from typing import Union
 
-from sqlalchemy.sql.schema import Column
 from sqlalchemy.sql.schema import FetchedValue
 from typing_extensions import ContextManager
 
@@ -28,25 +26,26 @@ if TYPE_CHECKING:
     from sqlalchemy.engine import URL
     from sqlalchemy.engine.base import Connection
     from sqlalchemy.sql import Executable
+    from sqlalchemy.sql.schema import Column  # noqa: F401
     from sqlalchemy.sql.schema import MetaData
     from sqlalchemy.sql.schema import SchemaItem
-    from sqlalchemy.sql.type_api import TypeEngine
+    from sqlalchemy.sql.type_api import TypeEngine  # noqa: F401
 
     from .migration import MigrationInfo
-    from ..autogenerate.api import AutogenContext
+    from ..autogenerate.api import AutogenContext  # noqa: F401
     from ..config import Config
     from ..ddl.impl import BaseImpl
-    from ..operations.ops import MigrationScript
+    from ..operations.ops import MigrationScript  # noqa: F401
     from ..script.base import ScriptDirectory
 
-_RevNumber = Optional[Union[str, tuple[str, ...]]]
+_RevNumber = str | tuple[str, ...] | None
 
 ProcessRevisionDirectiveFn = Callable[
     [MigrationContext, _GetRevArg, list["MigrationScript"]], None
 ]
 
 RenderItemFn = Callable[
-    [str, Any, "AutogenContext"], Union[str, Literal[False], None]
+    [str, Any, "AutogenContext"], str | Literal[False] | None
 ]
 
 NameFilterType = Literal[
@@ -60,20 +59,14 @@ NameFilterType = Literal[
 ]
 NameFilterParentNames = MutableMapping[
     Literal["schema_name", "table_name", "schema_qualified_table_name"],
-    Optional[str],
+    str | None,
 ]
 IncludeNameFn = Callable[
-    [Optional[str], NameFilterType, NameFilterParentNames], bool
+    [str | None, NameFilterType, NameFilterParentNames], bool
 ]
 
 IncludeObjectFn = Callable[
-    [
-        "SchemaItem",
-        Optional[str],
-        NameFilterType,
-        bool,
-        Optional["SchemaItem"],
-    ],
+    ["SchemaItem", str | None, NameFilterType, bool, Optional["SchemaItem"]],
     bool,
 ]
 
@@ -101,11 +94,11 @@ CompareServerDefault = Callable[
         MigrationContext,
         "Column[Any]",
         "Column[Any]",
-        Optional[str],
-        Optional[FetchedValue],
-        Optional[str],
+        str | None,
+        FetchedValue | None,
+        str | None,
     ],
-    Optional[bool],
+    bool | None,
 ]
 
 CompareType = Callable[
@@ -116,7 +109,7 @@ CompareType = Callable[
         "TypeEngine[Any]",
         "TypeEngine[Any]",
     ],
-    Optional[bool],
+    bool | None,
 ]
 
 

@@ -191,7 +191,7 @@ class BatchApplyTest(TestBase):
     def _multi_fk_fixture(self, table_args=(), table_kwargs={}, schema=None):
         m = MetaData()
         if schema:
-            schemaarg = "%s." % schema
+            schemaarg = f"{schema}."
         else:
             schemaarg = ""
 
@@ -200,13 +200,13 @@ class BatchApplyTest(TestBase):
             m,
             Column("id", Integer, primary_key=True),
             Column("email", String()),
-            Column("user_id_1", Integer, ForeignKey("%suser.id" % schemaarg)),
-            Column("user_id_2", Integer, ForeignKey("%suser.id" % schemaarg)),
+            Column("user_id_1", Integer, ForeignKey(f"{schemaarg}user.id")),
+            Column("user_id_2", Integer, ForeignKey(f"{schemaarg}user.id")),
             Column("user_id_3", Integer),
             Column("user_id_version", Integer),
             ForeignKeyConstraint(
                 ["user_id_3", "user_id_version"],
-                ["%suser.id" % schemaarg, "%suser.id_version" % schemaarg],
+                [f"{schemaarg}user.id", f"{schemaarg}user.id_version"],
             ),
             schema=schema,
         )
@@ -322,7 +322,7 @@ class BatchApplyTest(TestBase):
         expected = [create_stmt]
 
         if schema:
-            args = {"schema": "%s." % schema}
+            args = {"schema": f"{schema}."}
         else:
             args = {"schema": ""}
 
@@ -349,8 +349,7 @@ class BatchApplyTest(TestBase):
                     impl.new_table.c[name].type._type_affinity
                     is not impl.table.c[name].type._type_affinity
                 )
-                else "%(schema)stname.%(name)s"
-                % {"schema": args["schema"], "name": name}
+                else f"{args['schema']}tname.{name}"
             )
             for name in colnames
             if name in impl.table.c
@@ -360,7 +359,7 @@ class BatchApplyTest(TestBase):
             [
                 "INSERT INTO %(schema)s%(temp_name)s (%(colnames)s) "
                 "SELECT %(tname_colnames)s FROM %(schema)stname" % args,
-                "DROP TABLE %(schema)stname" % args,
+                f"DROP TABLE {args['schema']}tname",
                 "ALTER TABLE %(schema)s%(temp_name)s "
                 "RENAME TO %(schema)stname" % args,
             ]
@@ -3018,9 +3017,8 @@ class OfflineTest(TestBase):
             write_script(
                 script,
                 a,
-                """\
-    "Rev A"
-    revision = '%s'
+                f"""    "Rev A"
+    revision = '{a}'
     down_revision = None
 
     from alembic import op
@@ -3038,7 +3036,7 @@ class OfflineTest(TestBase):
             batch_op.drop_column('foo')
             batch_op.add_column(Column('bar', String))
 
-    """ % a,
+    """,
             )
 
         yield go

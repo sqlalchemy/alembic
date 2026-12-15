@@ -1,19 +1,19 @@
 from __future__ import annotations
 
 import collections
+from collections.abc import Callable
 from collections.abc import Collection
 from collections.abc import Iterable
 from collections.abc import Iterator
 from collections.abc import Sequence
 import re
 from typing import Any
-from typing import Callable
 from typing import cast
 from typing import Deque
+from typing import Literal
 from typing import Optional
 from typing import overload
 from typing import Protocol
-from typing import TYPE_CHECKING
 from typing import TypeVar
 from typing import Union
 
@@ -22,22 +22,15 @@ from sqlalchemy import util as sqlautil
 from .. import util
 from ..util import not_none
 
-if TYPE_CHECKING:
-    from typing import Literal
-
-_RevIdType = Union[str, list[str], tuple[str, ...]]
-_GetRevArg = Union[
-    str,
-    Iterable[Optional[str]],
-    Iterable[str],
-]
-_RevisionIdentifierType = Union[str, tuple[str, ...], None]
+_RevIdType = str | list[str] | tuple[str, ...]
+_GetRevArg = str | Iterable[str | None] | Iterable[str]
+_RevisionIdentifierType = str | tuple[str, ...] | None
 _RevisionOrStr = Union["Revision", str]
-_RevisionOrBase = Union["Revision", "Literal['base']"]
+_RevisionOrBase = Union["Revision", Literal["base"]]
 _InterimRevisionMapType = dict[str, "Revision"]
-_RevisionMapType = dict[Union[None, str, tuple[()]], Optional["Revision"]]
+_RevisionMapType = dict[None | str | tuple[()], Optional["Revision"]]
 _T = TypeVar("_T")
-_TR = TypeVar("_TR", bound=Optional[_RevisionOrStr])
+_TR = TypeVar("_TR", bound=_RevisionOrStr | None)
 
 _relative_destination = re.compile(r"(?:(.+?)@)?(\w+)?((?:\+|-)\d+)")
 _revision_illegal_chars = ["@", "-", "+", ":"]
@@ -92,8 +85,7 @@ class CycleDetected(RevisionError):
     def __init__(self, revisions: Sequence[str]) -> None:
         self.revisions = revisions
         super().__init__(
-            "%s is detected in revisions (%s)"
-            % (self.kind, ", ".join(revisions))
+            f"{self.kind} is detected in revisions ({', '.join(revisions)})"
         )
 
 
@@ -206,7 +198,7 @@ class RevisionMap:
 
             if revision.revision in map_:
                 util.warn(
-                    "Revision %s is present more than once" % revision.revision
+                    f"Revision {revision.revision} is present more than once"
                 )
             map_[revision.revision] = revision
             if revision.branch_labels:
@@ -234,8 +226,8 @@ class RevisionMap:
             for downrev in rev._all_down_revisions:
                 if downrev not in map_:
                     util.warn(
-                        "Revision %s referenced from %s is not present"
-                        % (downrev, rev)
+                        f"Revision {downrev} referenced from {rev} "
+                        "is not present"
                     )
                 down_revision = map_[downrev]
                 down_revision.add_nextrev(rev)
@@ -428,10 +420,10 @@ class RevisionMap:
         map_ = self._revision_map
         if not _replace and revision.revision in map_:
             util.warn(
-                "Revision %s is present more than once" % revision.revision
+                f"Revision {revision.revision} is present more than once"
             )
         elif _replace and revision.revision not in map_:
-            raise Exception("revision %s not in map" % revision.revision)
+            raise Exception(f"revision {revision.revision} not in map")
 
         map_[revision.revision] = revision
 
@@ -448,8 +440,8 @@ class RevisionMap:
         for downrev in revision._all_down_revisions:
             if downrev not in map_:
                 util.warn(
-                    "Revision %s referenced from %s is not present"
-                    % (downrev, revision)
+                    f"Revision {downrev} referenced from {revision} "
+                    "is not present"
                 )
             not_none(map_[downrev]).add_nextrev(revision)
 
@@ -500,7 +492,7 @@ class RevisionMap:
         if len(current_heads) > 1:
             raise MultipleHeads(
                 current_heads,
-                "%s@head" % branch_label if branch_label else "head",
+                f"{branch_label}@head" if branch_label else "head",
             )
 
         if current_heads:
@@ -589,7 +581,7 @@ class RevisionMap:
                 nonbranch_rev = self._revision_for_ident(branch_label)
             except ResolutionError as re:
                 raise ResolutionError(
-                    "No such branch: '%s'" % branch_label, branch_label
+                    f"No such branch: '{branch_label}'", branch_label
                 ) from re
 
             else:
@@ -1180,9 +1172,7 @@ class RevisionMap:
                     start=(
                         self.get_revision(symbol)
                         if branch_label is None
-                        else self.get_revision(
-                            "%s@%s" % (branch_label, symbol)
-                        )
+                        else self.get_revision(f"{branch_label}@{symbol}")
                     ),
                     steps=rel_int,
                     no_overwalk=assert_relative_length,
@@ -1304,9 +1294,7 @@ class RevisionMap:
                     start=(
                         self.get_revision(symbol)
                         if branch_label is None
-                        else self.get_revision(
-                            "%s@%s" % (branch_label, symbol)
-                        )
+                        else self.get_revision(f"{branch_label}@{symbol}")
                     ),
                     steps=relative,
                     no_overwalk=assert_relative_length,
@@ -1605,10 +1593,10 @@ class Revision:
     def __repr__(self) -> str:
         args = [repr(self.revision), repr(self.down_revision)]
         if self.dependencies:
-            args.append("dependencies=%r" % (self.dependencies,))
+            args.append(f"dependencies={self.dependencies!r}")
         if self.branch_labels:
-            args.append("branch_labels=%r" % (self.branch_labels,))
-        return "%s(%s)" % (self.__class__.__name__, ", ".join(args))
+            args.append(f"branch_labels={self.branch_labels!r}")
+        return f"{self.__class__.__name__}({', '.join(args)})"
 
     def add_nextrev(self, revision: Revision) -> None:
         self._all_nextrev = self._all_nextrev.union([revision.revision])

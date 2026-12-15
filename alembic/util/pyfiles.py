@@ -39,8 +39,8 @@ def template_to_file(
             )
             fname = ntf.name
         raise CommandError(
-            "Template rendering failed; see %s for a "
-            "template-oriented traceback." % fname
+            f"Template rendering failed; see {fname} "
+            "for a template-oriented traceback."
         )
     else:
         with open(dest, "ab" if append_with_newlines else "wb") as f:
@@ -115,7 +115,7 @@ def load_python_file(
         else:
             pyc_path = pyc_file_from_path(path)
             if pyc_path is None:
-                raise ImportError("Can't find Python file %s" % path)
+                raise ImportError(f"Can't find Python file {path}")
             else:
                 module = load_module_py(module_id, pyc_path)
     elif ext in (".pyc", ".pyo"):

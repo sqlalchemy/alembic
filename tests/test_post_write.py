@@ -269,14 +269,14 @@ options = "arg1 REVISION_SCRIPT_FILENAME 'multi-word arg' --flag1='REVISION_SCRI
                     "arg1",
                     rev_path,
                     "multi-word arg",
-                    "--flag1=" + rev_path,
+                    f"--flag1={rev_path}",
                 ]
             else:
                 return [
                     "arg1",
                     rev_path,
                     "'multi-word arg'",
-                    "--flag1='%s'" % rev_path,
+                    f"--flag1='{rev_path}'",
                 ]
 
         with mock.patch("alembic.util.compat.is_posix", posix):
@@ -419,14 +419,14 @@ ruff.options = arg1 REVISION_SCRIPT_FILENAME 'multi-word arg' \
                     "arg1",
                     rev_path,
                     "multi-word arg",
-                    "--flag1=" + rev_path,
+                    f"--flag1={rev_path}",
                 ]
             else:
                 return [
                     "arg1",
                     rev_path,
                     "'multi-word arg'",
-                    "--flag1='%s'" % rev_path,
+                    f"--flag1='{rev_path}'",
                 ]
 
         with mock.patch("alembic.util.compat.is_posix", posix):
@@ -599,14 +599,14 @@ options = "arg1 REVISION_SCRIPT_FILENAME 'multi-word arg' --flag1='REVISION_SCRI
                     "arg1",
                     rev_path,
                     "multi-word arg",
-                    "--flag1=" + rev_path,
+                    f"--flag1={rev_path}",
                 ]
             else:
                 return [
                     "arg1",
                     rev_path,
                     "'multi-word arg'",
-                    "--flag1='%s'" % rev_path,
+                    f"--flag1='{rev_path}'",
                 ]
 
         with mock.patch("alembic.util.compat.is_posix", posix):

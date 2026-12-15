@@ -118,7 +118,7 @@ def visit_column_type(
     return "%s %s %s" % (
         alter_table(compiler, element.table_name, element.schema),
         alter_column(compiler, element.column_name),
-        "%s" % format_type(compiler, element.type_),
+        f"{format_type(compiler, element.type_)}",
     )
 
 
@@ -141,7 +141,7 @@ def visit_column_default(
         alter_table(compiler, element.table_name, element.schema),
         alter_column(compiler, element.column_name),
         (
-            "DEFAULT %s" % format_server_default(compiler, element.default)
+            f"DEFAULT {format_server_default(compiler, element.default)}"
             if element.default is not None
             else "DEFAULT NULL"
         ),
@@ -177,11 +177,11 @@ def visit_rename_table(
 
 
 def alter_column(compiler: OracleDDLCompiler, name: str) -> str:
-    return "MODIFY %s" % format_column_name(compiler, name)
+    return f"MODIFY {format_column_name(compiler, name)}"
 
 
 def add_column(compiler: OracleDDLCompiler, column: Column[Any], **kw) -> str:
-    return "ADD %s" % compiler.get_column_specification(column, **kw)
+    return f"ADD {compiler.get_column_specification(column, **kw)}"
 
 
 @compiles(IdentityColumnDefault, "oracle")

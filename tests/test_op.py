@@ -1608,7 +1608,7 @@ class CustomOpTest(TestBase):
 
         @Operations.implementation_for(CreateSequenceOp)
         def create_sequence(operations, operation):
-            operations.execute("CREATE SEQUENCE %s" % operation.sequence_name)
+            operations.execute(f"CREATE SEQUENCE {operation.sequence_name}")
 
         context = op_fixture()
         op.create_sequence("foob")
@@ -1681,15 +1681,13 @@ class CustomOpTest(TestBase):
 
         @Operations.implementation_for(CreateUserOp, replace=True)
         def create_user(operations, operation):
-            operations.execute("CREATE USER %s" % operation.user_name)
+            operations.execute(f"CREATE USER {operation.user_name}")
 
         op.create_user("bob")
 
         @Operations.implementation_for(CreateUserOp, replace=True)
         def create_user_alternative(operations, operation):
-            operations.execute(
-                "CREATE ROLE %s WITH LOGIN" % operation.user_name
-            )
+            operations.execute(f"CREATE ROLE {operation.user_name} WITH LOGIN")
 
         op.create_user("bob")
 

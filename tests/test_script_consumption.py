@@ -107,8 +107,8 @@ class ApplyVersionsFunctionalTest(PatchEnvironment, TestBase):
         write_script(
             script,
             a,
-            """
-    revision = '%s'
+            f"""
+    revision = '{a}'
     down_revision = None
 
     from alembic import op
@@ -121,7 +121,7 @@ class ApplyVersionsFunctionalTest(PatchEnvironment, TestBase):
     def downgrade():
         op.execute("DROP TABLE foo")
 
-    """ % a,
+    """,
             sourceless=self.sourceless,
         )
 
@@ -129,9 +129,9 @@ class ApplyVersionsFunctionalTest(PatchEnvironment, TestBase):
         write_script(
             script,
             b,
-            """
-    revision = '%s'
-    down_revision = '%s'
+            f"""
+    revision = '{b}'
+    down_revision = '{a}'
 
     from alembic import op
 
@@ -143,7 +143,7 @@ class ApplyVersionsFunctionalTest(PatchEnvironment, TestBase):
     def downgrade():
         op.execute("DROP TABLE bar")
 
-    """ % (b, a),
+    """,
             sourceless=self.sourceless,
         )
 
@@ -151,9 +151,9 @@ class ApplyVersionsFunctionalTest(PatchEnvironment, TestBase):
         write_script(
             script,
             c,
-            """
-    revision = '%s'
-    down_revision = '%s'
+            f"""
+    revision = '{c}'
+    down_revision = '{b}'
 
     from alembic import op
 
@@ -165,7 +165,7 @@ class ApplyVersionsFunctionalTest(PatchEnvironment, TestBase):
     def downgrade():
         op.execute("DROP TABLE bat")
 
-    """ % (c, b),
+    """,
             sourceless=self.sourceless,
         )
 
@@ -301,11 +301,11 @@ class CallbackEnvironmentTest(ApplyVersionsFunctionalTest):
             assert isinstance(step.up_revision, Script)
 
             for revtype in "up", "down", "source", "destination":
-                revs = getattr(step, "%s_revisions" % revtype)
+                revs = getattr(step, f"{revtype}_revisions")
                 assert isinstance(revs, tuple)
                 for rev in revs:
                     assert isinstance(rev, Script)
-                revids = getattr(step, "%s_revision_ids" % revtype)
+                revids = getattr(step, f"{revtype}_revision_ids")
                 for revid in revids:
                     assert isinstance(revid, str)
 
@@ -331,9 +331,9 @@ class OfflineTransactionalDDLTest(TestBase):
         with capture_context_buffer(transactional_ddl=True) as buf:
             command.upgrade(self.cfg, self.c, sql=True)
         assert re.match(
-            (r"^BEGIN;\s+CREATE TABLE.*?%s.*" % self.a)
-            + (r".*%s" % self.b)
-            + (r".*%s.*?COMMIT;.*$" % self.c),
+            rf"^BEGIN;\s+CREATE TABLE.*?{self.a}.*"
+            + rf".*{self.b}"
+            + rf".*{self.c}.*?COMMIT;.*$",
             buf.getvalue(),
             re.S,
         )
@@ -348,9 +348,9 @@ class OfflineTransactionalDDLTest(TestBase):
         with capture_context_buffer(transaction_per_migration=True) as buf:
             command.upgrade(self.cfg, self.c, sql=True)
         assert re.match(
-            (r"^BEGIN;\s+CREATE TABLE.*%s.*?COMMIT;.*" % self.a)
-            + (r"BEGIN;.*?%s.*?COMMIT;.*" % self.b)
-            + (r"BEGIN;.*?%s.*?COMMIT;.*$" % self.c),
+            rf"^BEGIN;\s+CREATE TABLE.*{self.a}.*?COMMIT;.*"
+            + rf"BEGIN;.*?{self.b}.*?COMMIT;.*"
+            + rf"BEGIN;.*?{self.c}.*?COMMIT;.*$",
             buf.getvalue(),
             re.S,
         )
@@ -374,10 +374,10 @@ class OnlineTransactionalDDLTest(PatchEnvironment, TestBase):
         write_script(
             script,
             a,
-            """
+            f"""
 "rev a"
 
-revision = '%s'
+revision = '{a}'
 down_revision = None
 
 def upgrade():
@@ -386,16 +386,16 @@ def upgrade():
 def downgrade():
     pass
 
-""" % (a,),
+""",
         )
         script.generate_revision(b, "revision b", refresh=True)
         write_script(
             script,
             b,
-            """
+            f"""
 "rev b"
-revision = '%s'
-down_revision = '%s'
+revision = '{b}'
+down_revision = '{a}'
 
 from alembic import op
 
@@ -410,16 +410,16 @@ def upgrade():
 def downgrade():
     pass
 
-""" % (b, a),
+""",
         )
         script.generate_revision(c, "revision c", refresh=True)
         write_script(
             script,
             c,
-            """
+            f"""
 "rev c"
-revision = '%s'
-down_revision = '%s'
+revision = '{c}'
+down_revision = '{b}'
 
 from alembic import op
 
@@ -431,7 +431,7 @@ def upgrade():
 def downgrade():
     pass
 
-""" % (c, b),
+""",
         )
         return a, b, c
 
@@ -516,9 +516,9 @@ class EncodingTest(TestBase):
         write_script(
             script,
             self.a,
-            ("""# coding: utf-8
+            f"""# coding: utf-8
 from __future__ import unicode_literals
-revision = '%s'
+revision = '{self.a}'
 down_revision = None
 
 from alembic import op
@@ -529,7 +529,7 @@ def upgrade():
 def downgrade():
     op.execute("drôle de petite voix m’a réveillé")
 
-""" % self.a),
+""",
             encoding="utf-8",
         )
 
@@ -560,8 +560,8 @@ class VersionNameTemplateTest(TestBase):
         write_script(
             script,
             a,
-            """
-    revision = '%s'
+            f"""
+    revision = '{a}'
     down_revision = None
 
     from alembic import op
@@ -574,7 +574,7 @@ class VersionNameTemplateTest(TestBase):
     def downgrade():
         op.execute("DROP TABLE foo")
 
-    """ % a,
+    """,
         )
 
         script = ScriptDirectory.from_config(self.cfg)
@@ -609,7 +609,7 @@ class VersionNameTemplateTest(TestBase):
         script = ScriptDirectory.from_config(self.cfg)
         rev = script.get_revision(a)
         eq_(rev.revision, a)
-        eq_(os.path.basename(rev.path), "%s.py" % a)
+        eq_(os.path.basename(rev.path), f"{a}.py")
 
     def test_error_on_new_with_missing_revision(self):
         self.cfg.set_main_option("file_template", "%%(slug)s_%%(rev)s")
@@ -672,12 +672,12 @@ class IgnoreFilesTest(TestBase):
     def _test_ignore_init_py(self, ext):
         """test that __init__.py is ignored."""
 
-        self._test_ignore_file_py("__init__.%s" % ext)
+        self._test_ignore_file_py(f"__init__.{ext}")
 
     def _test_ignore_dot_hash_py(self, ext):
         """test that .#test.py is ignored."""
 
-        self._test_ignore_file_py(".#test.%s" % ext)
+        self._test_ignore_file_py(f".#test.{ext}")
 
     def test_ignore_init_py(self):
         self._test_ignore_init_py("py")
@@ -732,8 +732,8 @@ class SourcelessNeedsFlagTest(TestBase):
         write_script(
             script,
             a,
-            """
-    revision = '%s'
+            f"""
+    revision = '{a}'
     down_revision = None
 
     from alembic import op
@@ -746,7 +746,7 @@ class SourcelessNeedsFlagTest(TestBase):
     def downgrade():
         op.execute("DROP TABLE foo")
 
-    """ % a,
+    """,
             sourceless=True,
         )
 

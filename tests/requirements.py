@@ -199,13 +199,13 @@ class DefaultRequirements(SuiteRequirements):
             with config.db.connect() as conn:
                 count = conn.scalar(
                     text(
-                        "SELECT count(*) FROM pg_extension "
-                        "WHERE extname='%s'" % name
+                        "SELECT count(*) FROM pg_extension WHERE"
+                        f" extname='{name}'"
                     )
                 )
             return bool(count)
 
-        return exclusions.only_if(check, "needs %s extension" % name)
+        return exclusions.only_if(check, f"needs {name} extension")
 
     @property
     def hstore(self):

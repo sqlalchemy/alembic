@@ -72,7 +72,7 @@ class MSSQLImpl(DefaultImpl):
         return result
 
     def emit_begin(self) -> None:
-        self.static_output("BEGIN TRANSACTION" + self.command_terminator)
+        self.static_output(f"BEGIN TRANSACTION{self.command_terminator}")
 
     def emit_commit(self) -> None:
         super().emit_commit()
@@ -332,7 +332,7 @@ exec('alter table %(tname_quoted)s drop constraint ' + @const_name)""" % {
         "tname": tname,
         "colname": colname,
         "tname_quoted": format_table_name(compiler, tname, schema),
-        "schema_dot": schema + "." if schema else "",
+        "schema_dot": f"{schema}." if schema else "",
     }
 
 
@@ -352,7 +352,7 @@ exec('alter table %(tname_quoted)s drop constraint ' + @const_name)""" % {
         "tname": tname,
         "colname": colname,
         "tname_quoted": format_table_name(compiler, tname, schema),
-        "schema_dot": schema + "." if schema else "",
+        "schema_dot": f"{schema}." if schema else "",
     }
 
 
@@ -367,7 +367,7 @@ def visit_add_column(element: AddColumn, compiler: MSDDLCompiler, **kw) -> str:
 def mssql_add_column(
     compiler: MSDDLCompiler, column: Column[Any], **kw
 ) -> str:
-    return "ADD %s" % compiler.get_column_specification(column, **kw)
+    return f"ADD {compiler.get_column_specification(column, **kw)}"
 
 
 @compiles(ColumnNullable, "mssql")

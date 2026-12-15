@@ -80,9 +80,8 @@ class EnvironmentTest(TestBase):
         write_script(
             env.script,
             a_rev,
-            """\
-"Rev A"
-revision = '{}'
+            f""""Rev A"
+revision = '{a_rev}'
 down_revision = None
 
 from alembic import op
@@ -92,7 +91,7 @@ def upgrade():
         do some SQL thing with a % percent sign %
     ''')
 
-""".format(a_rev),
+""",
         )
         with capture_context_buffer(transactional_ddl=True) as buf:
             command.upgrade(self.cfg, "arev", sql=True)
@@ -112,9 +111,8 @@ def upgrade():
         write_script(
             env.script,
             a_rev,
-            """\
-"Rev A"
-revision = '%s'
+            f""""Rev A"
+revision = '{a_rev}'
 down_revision = None
 
 from alembic import op
@@ -127,7 +125,7 @@ def upgrade():
 def downgrade():
     pass
 
-""" % a_rev,
+""",
         )
         migration_fn = mock.MagicMock()
 

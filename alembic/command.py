@@ -59,7 +59,7 @@ def init(
     directory_path = pathlib.Path(directory)
     if directory_path.exists() and list(directory_path.iterdir()):
         raise util.CommandError(
-            "Directory %s already exists and is not empty" % directory_path
+            f"Directory {directory_path} already exists and is not empty"
         )
 
     template_path = config._get_template_path() / template
@@ -310,7 +310,7 @@ def revision(
         # in addition to the hooks present within each run_migrations() call,
         # or at the end of env.py run_migrations_online().
 
-    scripts = [script for script in revision_context.generate_scripts()]
+    scripts = [*revision_context.generate_scripts()]
     if len(scripts) == 1:
         return scripts[0]
     else:
@@ -819,7 +819,7 @@ def edit(config: Config, rev: str) -> None:
         revs = script.get_revisions(rev)
         if not revs:
             raise util.CommandError(
-                "No revision files indicated by symbol '%s'" % rev
+                f"No revision files indicated by symbol '{rev}'"
             )
         for sc in revs:
             assert sc

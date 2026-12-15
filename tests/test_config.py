@@ -230,8 +230,7 @@ script_location = %(base_path)s/db/migrations
         (
             "os pathsep",
             "os",
-            r"path_number_one%(sep)spath_number_two%(sep)s"
-            % {"sep": os.pathsep},
+            rf"path_number_one{os.pathsep}path_number_two{os.pathsep}",
             [r"path_number_one", r"path_number_two"],
         ),
         (
@@ -331,8 +330,7 @@ script_location = %(base_path)s/db/migrations
         (
             "os pathsep",
             "os",
-            r"path_number_one%(sep)spath_number_two%(sep)s"
-            % {"sep": os.pathsep},
+            rf"path_number_one{os.pathsep}path_number_two{os.pathsep}",
             [r"path_number_one", r"path_number_two"],
         ),
         (

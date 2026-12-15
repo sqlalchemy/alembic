@@ -95,7 +95,7 @@ class GeneralOrderedTests(TestBase):
         eq_(script.revision, abc)
         eq_(script.down_revision, None)
         assert os.access(
-            os.path.join(env.dir, "versions", "%s_this_is_a_message.py" % abc),
+            os.path.join(env.dir, "versions", f"{abc}_this_is_a_message.py"),
             os.F_OK,
         )
         assert callable(script.module.upgrade)
@@ -108,7 +108,7 @@ class GeneralOrderedTests(TestBase):
         )
         assert os.access(
             os.path.join(
-                env.dir, "versions", "%s_this_is_the_next_rev.py" % def_
+                env.dir, "versions", f"{def_}_this_is_the_next_rev.py"
             ),
             os.F_OK,
         )
@@ -146,7 +146,7 @@ class GeneralOrderedTests(TestBase):
             os.path.join(
                 env.dir,
                 "versions",
-                "%s_this_is_a_really_long_name_with_lots_of_.py" % rid,
+                f"{rid}_this_is_a_really_long_name_with_lots_of_.py",
             ),
             os.F_OK,
         )
@@ -448,7 +448,7 @@ class RevisionCommandTest(TestBase):
 
         for r in (rev, reloaded):
             assert r.module.__doc__.startswith(
-                "%s\n\nRevision ID: %s" % (message, rev.revision)
+                f"{message}\n\nRevision ID: {rev.revision}"
             )
             eq_(r.doc, message.strip().split("\n\n")[0])
 
@@ -463,7 +463,7 @@ class RevisionCommandTest(TestBase):
 
         # the message is rendered as is, with no escaping needed
         source = Path(rev.path).read_text(encoding="utf-8")
-        assert source.startswith(q + message + "\n\nRevision ID: "), source
+        assert source.startswith(f"{q}{message}\n\nRevision ID: "), source
 
         eq_(rev.doc, 'añadir tabla "usuarios", don\'t')
         assert rev.longdoc.startswith(message)
@@ -487,7 +487,7 @@ class RevisionCommandTest(TestBase):
 
         eq_(rev.module.message, message)
         source = Path(rev.path).read_text(encoding="utf-8")
-        assert source.startswith(message + "\n"), source
+        assert source.startswith(f"{message}\n"), source
 
     @testing.combinations(
         "generic", "async", "multidb", "pyproject", "pyproject_async"
@@ -513,7 +513,7 @@ class RevisionCommandTest(TestBase):
             rev = command.revision(self.cfg, message=message)
 
         assert rev.module.__doc__.startswith(
-            "%s\n\nRevision ID: %s" % (message, rev.revision)
+            f"{message}\n\nRevision ID: {rev.revision}"
         )
 
     def test_create_script_splice(self):
@@ -655,11 +655,10 @@ class CustomizeRevisionTest(TestBase):
             write_script(
                 script,
                 model,
-                """\
-"%s"
-revision = '%s'
+                f""""{name}"
+revision = '{model}'
 down_revision = None
-branch_labels = ['%s']
+branch_labels = ['{name}']
 
 from alembic import op
 
@@ -671,7 +670,7 @@ def upgrade():
 def downgrade():
     pass
 
-""" % (name, model, name),
+""",
             )
 
     def tearDown(self):
@@ -747,7 +746,7 @@ def downgrade():
                     os.path.join(
                         _get_staging_directory(),
                         model,
-                        "%s_.py" % (rev_script.revision,),
+                        f"{rev_script.revision}_.py",
                     )
                 ),
             )
@@ -1614,9 +1613,9 @@ class DuplicateVersionLocationsTest(TestBase):
         )
 
         script = ScriptDirectory.from_config(self.cfg)
-        self.model1 = "ccc" + util.rev_id()
-        self.model2 = "bbb" + util.rev_id()
-        self.model3 = "aaa" + util.rev_id()
+        self.model1 = f"ccc{util.rev_id()}"
+        self.model2 = f"bbb{util.rev_id()}"
+        self.model3 = f"aaa{util.rev_id()}"
         for model, name in [
             (self.model1, "model1"),
             (self.model2, "model2"),
@@ -1632,11 +1631,10 @@ class DuplicateVersionLocationsTest(TestBase):
             write_script(
                 script,
                 model,
-                """\
-"%s"
-revision = '%s'
+                f""""{name}"
+revision = '{model}'
 down_revision = None
-branch_labels = ['%s']
+branch_labels = ['{name}']
 
 from alembic import op
 
@@ -1648,7 +1646,7 @@ def upgrade():
 def downgrade():
     pass
 
-""" % (name, model, name),
+""",
             )
 
     def tearDown(self):

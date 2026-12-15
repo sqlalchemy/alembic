@@ -259,8 +259,8 @@ class ScriptDirectory:
             raise util.CommandError(multiple_heads) from mh
         except revision.ResolutionError as re:
             if resolution is None:
-                resolution = "Can't locate revision identified by '%s'" % (
-                    re.argument
+                resolution = (
+                    f"Can't locate revision identified by '{re.argument}'"
                 )
             raise util.CommandError(resolution) from re
         except revision.RevisionError as err:
@@ -629,7 +629,7 @@ class ScriptDirectory:
                     tzinfo = ZoneInfo(self.timezone.upper())
                 except ZoneInfoNotFoundError:
                     raise util.CommandError(
-                        "Can't locate timezone: %s" % self.timezone
+                        f"Can't locate timezone: {self.timezone}"
                     ) from None
 
             create_date = datetime.datetime.now(
@@ -802,7 +802,7 @@ class ScriptDirectory:
         epoch = int(create_date.timestamp())
         slug = "_".join(_slug_re.findall(message or "")).lower()
         if len(slug) > self.truncate_slug_length:
-            slug = slug[: self.truncate_slug_length].rsplit("_", 1)[0] + "_"
+            slug = f"{slug[:self.truncate_slug_length].rsplit('_', 1)[0]}_"
         filename = "%s.py" % (
             self.file_template
             % {
@@ -891,26 +891,24 @@ class Script(revision.Revision):
             " (current)" if self._db_current_indicator else "",
         )
         if self.is_merge_point:
-            entry += "Merges: %s\n" % (self._format_down_revision(),)
+            entry += f"Merges: {self._format_down_revision()}\n"
         else:
-            entry += "Parent: %s\n" % (self._format_down_revision(),)
+            entry += f"Parent: {self._format_down_revision()}\n"
 
         if self.dependencies:
-            entry += "Also depends on: %s\n" % (
-                util.format_as_comma(self.dependencies)
+            entry += (
+                f"Also depends on: {util.format_as_comma(self.dependencies)}\n"
             )
 
         if self.is_branch_point:
-            entry += "Branches into: %s\n" % (
-                util.format_as_comma(self.nextrev)
-            )
+            entry += f"Branches into: {util.format_as_comma(self.nextrev)}\n"
 
         if self.branch_labels:
-            entry += "Branch names: %s\n" % (
-                util.format_as_comma(self.branch_labels),
+            entry += (
+                f"Branch names: {util.format_as_comma(self.branch_labels)}\n"
             )
 
-        entry += "Path: %s\n" % (self.path,)
+        entry += f"Path: {self.path}\n"
 
         entry += "\n%s\n" % (
             "\n".join("    %s" % para for para in self.longdoc.splitlines())
@@ -944,10 +942,10 @@ class Script(revision.Revision):
                     text,
                 )
             else:
-                text = "%s -> %s" % (self._format_down_revision(), text)
+                text = f"{self._format_down_revision()} -> {text}"
         assert text is not None
         if include_branches and self.branch_labels:
-            text += " (%s)" % util.format_as_comma(self.branch_labels)
+            text += f" ({util.format_as_comma(self.branch_labels)})"
         if head_indicators or tree_indicators:
             text += "%s%s%s" % (
                 " (head)" if self._is_real_head else "",
@@ -964,7 +962,7 @@ class Script(revision.Revision):
                 " (mergepoint)" if self.is_merge_point else "",
             )
         if include_doc:
-            text += ", %s" % self.doc
+            text += f", {self.doc}"
         return text
 
     def cmd_format(
@@ -1055,7 +1053,7 @@ class Script(revision.Revision):
 
         if is_o or is_c:
             py_exists = (dir_ / py_filename).exists()
-            pyc_exists = (dir_ / (py_filename + "c")).exists()
+            pyc_exists = (dir_ / (f"{py_filename}c")).exists()
 
             # prefer .py over .pyc because we'd like to get the
             # source encoding; prefer .pyc over .pyo because we'd like to

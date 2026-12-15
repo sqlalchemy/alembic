@@ -3,13 +3,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from collections.abc import Iterable
 from collections.abc import Iterator
 import contextlib
 from itertools import chain
 import re
 from typing import Any
-from typing import Callable
 from typing import NamedTuple
 from typing import Protocol
 from typing import TYPE_CHECKING
@@ -130,8 +130,8 @@ def _get_identity_options_dict(
     return as_dict
 
 
-_ConstraintName = Union[None, str, _NoneName]
-_ConstraintNameDefined = Union[str, _NoneName]
+_ConstraintName = None | str | _NoneName
+_ConstraintNameDefined = str | _NoneName
 
 
 def constraint_name_defined(
@@ -301,7 +301,7 @@ def _get_table_key(name: str, schema: str | None) -> str:
     if schema is None:
         return name
     else:
-        return schema + "." + name
+        return f"{schema}.{name}"
 
 
 def _fk_spec(constraint: ForeignKeyConstraint) -> Any:

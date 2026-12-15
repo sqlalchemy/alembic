@@ -572,7 +572,7 @@ class PostgresqlOpTest(TestBase):
             Column("some_column", Integer, Identity(**kw)),
         )
         qualification = "ALWAYS" if kw.get("always", False) else "BY DEFAULT"
-        options = " (%s)" % text if text else ""
+        options = f" ({text})" if text else ""
         context.assert_(
             "ALTER TABLE t1 ADD COLUMN some_column "
             "INTEGER GENERATED %s AS IDENTITY%s" % (qualification, options)
@@ -610,7 +610,7 @@ class PostgresqlOpTest(TestBase):
 
         op.alter_column("t1", "some_column", **alter_column_kw)
         qualification = "ALWAYS" if kw.get("always", False) else "BY DEFAULT"
-        options = " (%s)" % text if text else ""
+        options = f" ({text})" if text else ""
         context.assert_(
             "ALTER TABLE t1 ALTER COLUMN some_column ADD "
             "GENERATED %s AS IDENTITY%s" % (qualification, options)
@@ -671,7 +671,7 @@ class PostgresqlOpTest(TestBase):
             server_default=Identity(**updated),
             existing_server_default=Identity(**existing),
         )
-        context.assert_("ALTER TABLE t1 ALTER COLUMN some_column %s" % text)
+        context.assert_(f"ALTER TABLE t1 ALTER COLUMN some_column {text}")
 
 
 class PGAutocommitBlockTest(TestBase):
@@ -715,8 +715,8 @@ class PGOfflineEnumTest(TestBase):
         write_script(
             self.script,
             self.rid,
-            """
-revision = '%s'
+            f"""
+revision = '{self.rid}'
 down_revision = None
 
 from alembic import op
@@ -732,15 +732,15 @@ def upgrade():
 
 def downgrade():
     op.drop_table("sometable")
-""" % self.rid,
+""",
         )
 
     def _distinct_enum_script(self):
         write_script(
             self.script,
             self.rid,
-            """
-revision = '%s'
+            f"""
+revision = '{self.rid}'
 down_revision = None
 
 from alembic import op
@@ -760,7 +760,7 @@ def downgrade():
     op.drop_table("sometable")
     ENUM(name="pgenum").drop(op.get_bind(), checkfirst=False)
 
-""" % self.rid,
+""",
         )
 
     def test_offline_inline_enum_create(self):
@@ -776,7 +776,7 @@ def downgrade():
     def test_offline_inline_enum_drop(self):
         self._inline_enum_script()
         with capture_context_buffer() as buf:
-            command.downgrade(self.cfg, "%s:base" % self.rid, sql=True)
+            command.downgrade(self.cfg, f"{self.rid}:base", sql=True)
         assert "DROP TABLE sometable" in buf.getvalue()
         # no drop since we didn't emit events
         assert "DROP TYPE pgenum" not in buf.getvalue()
@@ -794,7 +794,7 @@ def downgrade():
     def test_offline_distinct_enum_drop(self):
         self._distinct_enum_script()
         with capture_context_buffer() as buf:
-            command.downgrade(self.cfg, "%s:base" % self.rid, sql=True)
+            command.downgrade(self.cfg, f"{self.rid}:base", sql=True)
         assert "DROP TABLE sometable" in buf.getvalue()
         assert "DROP TYPE pgenum" in buf.getvalue()
 

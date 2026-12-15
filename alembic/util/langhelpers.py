@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import collections
+from collections.abc import Callable
 from collections.abc import Iterable
 from collections.abc import Mapping
 from collections.abc import MutableMapping
@@ -8,7 +9,6 @@ from collections.abc import Sequence
 import enum
 import textwrap
 from typing import Any
-from typing import Callable
 from typing import cast
 from typing import Dict
 from typing import NoReturn
@@ -176,8 +176,7 @@ class ModuleClsProxy(metaclass=_ModuleClsMeta):
                             return_args.append(args.pop(0))
                         except IndexError:
                             raise TypeError(
-                                "missing required positional argument: %s"
-                                % arg
+                                f"missing required positional argument: {arg}"
                             )
                 return_args.extend(args)
 
@@ -189,26 +188,16 @@ class ModuleClsProxy(metaclass=_ModuleClsMeta):
             inner_args = "*args, **kw"
             translate_str = ""
 
-        func_text = textwrap.dedent(
-            """\
-        def %(name)s(%(args)s):
-            %(doc)r
-            %(translate)s
+        func_text = textwrap.dedent(f"""        def {name}({outer_args}):
+            {fn.__doc__!r}
+            {translate_str}
             try:
                 p = _proxy
             except NameError as ne:
-                _name_error('%(name)s', ne)
-            return _proxy.%(name)s(%(apply_kw)s)
+                _name_error('{name}', ne)
+            return _proxy.{name}({inner_args})
             e
-        """
-            % {
-                "name": name,
-                "translate": translate_str,
-                "args": outer_args,
-                "apply_kw": inner_args,
-                "doc": fn.__doc__,
-            }
-        )
+        """)
         lcl: MutableMapping[str, Any] = {}
 
         exec(func_text, cast("Dict[str, Any]", globals_), lcl)
@@ -337,7 +326,7 @@ class Dispatcher:
                 if (spcls, qualifier) in self._registry:
                     return self._registry[(spcls, qualifier)]
         else:
-            raise ValueError("no dispatch function for object: %s" % obj)
+            raise ValueError(f"no dispatch function for object: {obj}")
 
     def branch(self) -> Dispatcher:
         """Return a copy of this dispatcher that is independently

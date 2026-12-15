@@ -53,7 +53,7 @@ def write_outstream(
 def status(
     status_msg: str, newline: bool = False, quiet: bool = False
 ) -> Iterator[None]:
-    msg(status_msg + " ...", newline, flush=True, quiet=quiet)
+    msg(f"{status_msg} ...", newline, flush=True, quiet=quiet)
     try:
         yield
     except:
@@ -117,4 +117,4 @@ def format_as_comma(value: str | Iterable[str] | None) -> str:
     elif isinstance(value, Iterable):
         return ", ".join(value)
     else:
-        raise ValueError("Don't know how to comma-format %r" % value)
+        raise ValueError(f"Don't know how to comma-format {value!r}")

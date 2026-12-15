@@ -31,20 +31,20 @@ class CustomDialectImpl(impl.DefaultImpl):
     def render_type(self, type_, autogen_context):
         if type_.__module__ == __name__:
             autogen_context.imports.add(
-                "from %s import custom_dialect_types" % (__name__,)
+                f"from {__name__} import custom_dialect_types"
             )
             is_external = True
         else:
             is_external = False
 
         if is_external and hasattr(
-            self, "_render_%s_type" % type_.__visit_name__
+            self, f"_render_{type_.__visit_name__}_type"
         ):
-            meth = getattr(self, "_render_%s_type" % type_.__visit_name__)
+            meth = getattr(self, f"_render_{type_.__visit_name__}_type")
             return meth(type_, autogen_context)
 
         if is_external:
-            return "%s.%r" % ("custom_dialect_types", type_)
+            return f"custom_dialect_types.{type_!r}"
         else:
             return None
 

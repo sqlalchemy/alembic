@@ -499,15 +499,12 @@ class OpTest(TestBase):
             Column("some_column", Integer, Identity(**kw)),
         )
         if "start" in kw or "increment" in kw:
-            options = "(%s,%s)" % (
-                kw.get("start", 1),
-                kw.get("increment", 1),
-            )
+            options = f"({kw.get('start', 1)},{kw.get('increment', 1)})"
         else:
             options = ""
         context.assert_(
-            "ALTER TABLE t1 ADD some_column INTEGER NOT NULL IDENTITY%s"
-            % options
+            "ALTER TABLE t1 ADD some_column INTEGER "
+            f"NOT NULL IDENTITY{options}"
         )
 
     @combinations(

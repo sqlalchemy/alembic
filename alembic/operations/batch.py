@@ -255,7 +255,7 @@ class ApplyBatchImpl:
 
     @classmethod
     def _calc_temp_name(cls, tablename: quoted_name | str) -> str:
-        return ("_alembic_tmp_%s" % tablename)[0:50]
+        return (f"_alembic_tmp_{tablename}")[0:50]
 
     def _grab_table_elements(self) -> None:
         schema = self.table.schema
@@ -772,7 +772,7 @@ class ApplyBatchImpl:
                 # drop_constraint() that comes here via the
                 # Operations.implementation_for(alter_column)
                 return
-            raise ValueError("No such constraint: '%s'" % const.name)
+            raise ValueError(f"No such constraint: '{const.name}'")
         else:
             if isinstance(const, PrimaryKeyConstraint):
                 for col in const.columns:
@@ -785,7 +785,7 @@ class ApplyBatchImpl:
         try:
             del self.indexes[idx.name]  # type: ignore[arg-type]
         except KeyError:
-            raise ValueError("No such index: '%s'" % idx.name)
+            raise ValueError(f"No such index: '{idx.name}'")
 
     def rename_table(self, *arg, **kw):
         raise NotImplementedError("TODO")

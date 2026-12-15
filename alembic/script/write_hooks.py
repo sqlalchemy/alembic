@@ -3,13 +3,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 import importlib.util
 import os
 import shlex
 import subprocess
 import sys
 from typing import Any
-from typing import Callable
 from typing import TYPE_CHECKING
 
 from .. import util
@@ -98,7 +98,7 @@ def _parse_cmdline_options(cmdline_options_str: str, path: str) -> list[str]:
     automatically prepended.
     """
     if REVISION_SCRIPT_TOKEN not in cmdline_options_str:
-        cmdline_options_str = REVISION_SCRIPT_TOKEN + " " + cmdline_options_str
+        cmdline_options_str = f"{REVISION_SCRIPT_TOKEN} {cmdline_options_str}"
     cmdline_options_list = shlex.split(
         cmdline_options_str, posix=compat.is_posix
     )

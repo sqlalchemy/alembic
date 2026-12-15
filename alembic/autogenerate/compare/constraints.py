@@ -8,8 +8,6 @@ import logging
 from typing import Any
 from typing import cast
 from typing import TYPE_CHECKING
-from typing import TypeVar
-from typing import Union
 
 from sqlalchemy import schema as sa_schema
 from sqlalchemy import text
@@ -41,8 +39,6 @@ if TYPE_CHECKING:
     from ...operations.ops import AlterColumnOp
     from ...operations.ops import ModifyTableOps
     from ...runtime.plugins import Plugin
-
-_C = TypeVar("_C", bound=Union[UniqueConstraint, ForeignKeyConstraint, Index])
 
 
 log = logging.getLogger(__name__)
@@ -566,13 +562,13 @@ def _make_foreign_key(
 ) -> ForeignKeyConstraint:
     tname = params["referred_table"]
     if params["referred_schema"]:
-        tname = "%s.%s" % (params["referred_schema"], tname)
+        tname = f"{params['referred_schema']}.{tname}"
 
     options = params.get("options", {})
 
     const = sa_schema.ForeignKeyConstraint(
         [conn_table.c[cname] for cname in params["constrained_columns"]],
-        ["%s.%s" % (tname, n) for n in params["referred_columns"]],
+        [f"{tname}.{n}" for n in params["referred_columns"]],
         onupdate=options.get("onupdate"),
         ondelete=options.get("ondelete"),
         deferrable=options.get("deferrable"),
@@ -706,7 +702,7 @@ def _compare_foreign_keys(
                 "Detected added foreign key (%s)(%s) on table %s%s",
                 ", ".join(obj.source_columns),
                 ", ".join(obj.target_columns),
-                "%s." % obj.source_schema if obj.source_schema else "",
+                f"{obj.source_schema}." if obj.source_schema else "",
                 obj.source_table,
             )
 
@@ -721,7 +717,7 @@ def _compare_foreign_keys(
                 "Detected removed foreign key (%s)(%s) on table %s%s",
                 ", ".join(obj.source_columns),
                 ", ".join(obj.target_columns),
-                "%s." % obj.source_schema if obj.source_schema else "",
+                f"{obj.source_schema}." if obj.source_schema else "",
                 obj.source_table,
             )
 

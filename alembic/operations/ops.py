@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import abstractmethod
+from collections.abc import Callable
 from collections.abc import Iterator
 from collections.abc import MutableMapping
 from collections.abc import Sequence
@@ -8,7 +9,6 @@ import os
 import pathlib
 import re
 from typing import Any
-from typing import Callable
 from typing import cast
 from typing import TYPE_CHECKING
 from typing import TypeVar
@@ -1843,10 +1843,10 @@ class AlterColumnOp(AlterTableOp):
         }
 
         for k in all_keys:
-            if "modify_%s" % k in kw:
-                swap = kw["existing_%s" % k]
-                kw["existing_%s" % k] = kw["modify_%s" % k]
-                kw["modify_%s" % k] = swap
+            if f"modify_{k}" in kw:
+                swap = kw[f"existing_{k}"]
+                kw[f"existing_{k}"] = kw[f"modify_{k}"]
+                kw[f"modify_{k}"] = swap
 
         return self.__class__(
             self.table_name, self.column_name, schema=self.schema, **kw

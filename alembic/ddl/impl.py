@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from collections.abc import Iterable
 from collections.abc import Mapping
 from collections.abc import Sequence
@@ -10,7 +11,6 @@ from importlib import metadata
 import logging
 import re
 from typing import Any
-from typing import Callable
 from typing import ClassVar
 from typing import NamedTuple
 from typing import TYPE_CHECKING
@@ -240,7 +240,7 @@ class BaseImpl:
 
     def static_output(self, text: str) -> None:
         assert self.output_buffer is not None
-        self.output_buffer.write(text + "\n\n")
+        self.output_buffer.write(f"{text}\n\n")
         self.output_buffer.flush()
 
     def version_table_impl(
@@ -795,7 +795,7 @@ class BaseImpl:
         via :meth:`.EnvironmentContext.begin_transaction`.
 
         """
-        self.static_output("BEGIN" + self.command_terminator)
+        self.static_output(f"BEGIN{self.command_terminator}")
 
     def emit_commit(self) -> None:
         """Emit the string ``COMMIT``, or the backend-specific
@@ -805,7 +805,7 @@ class BaseImpl:
         via :meth:`.EnvironmentContext.begin_transaction`.
 
         """
-        self.static_output("COMMIT" + self.command_terminator)
+        self.static_output(f"COMMIT{self.command_terminator}")
 
     def render_type(
         self, type_obj: TypeEngine, autogen_context: AutogenContext

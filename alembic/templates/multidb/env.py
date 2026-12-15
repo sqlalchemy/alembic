@@ -64,9 +64,9 @@ def run_migrations_offline() -> None:
         rec["url"] = context.config.get_section_option(name, "sqlalchemy.url")
 
     for name, rec in engines.items():
-        logger.info("Migrating database %s" % name)
-        file_ = "%s.sql" % name
-        logger.info("Writing output to %s" % file_)
+        logger.info(f"Migrating database {name}")
+        file_ = f"{name}.sql"
+        logger.info(f"Writing output to {file_}")
         with open(file_, "w") as buffer:
             context.configure(
                 url=rec["url"],
@@ -110,11 +110,11 @@ def run_migrations_online() -> None:
 
     try:
         for name, rec in engines.items():
-            logger.info("Migrating database %s" % name)
+            logger.info(f"Migrating database {name}")
             context.configure(
                 connection=rec["connection"],
-                upgrade_token="%s_upgrades" % name,
-                downgrade_token="%s_downgrades" % name,
+                upgrade_token=f"{name}_upgrades",
+                downgrade_token=f"{name}_downgrades",
                 target_metadata=target_metadata.get(name),
             )
             context.run_migrations(engine_name=name)

@@ -117,7 +117,7 @@ def formatannotation_fwdref(
     if isinstance(annotation, type):
         if annotation.__module__ in ("builtins", base_module):
             return repr(annotation.__qualname__)
-        return annotation.__module__ + "." + annotation.__qualname__
+        return f"{annotation.__module__}.{annotation.__qualname__}"
     elif isinstance(annotation, typing.TypeVar):
         return repr(annotation).replace("~", "")
     return repr(annotation).replace("~", "")

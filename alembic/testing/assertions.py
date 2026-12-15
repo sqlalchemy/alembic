@@ -115,7 +115,7 @@ def eq_ignore_whitespace(a, b, msg=None):
     b = re.sub(r"^\s+?|\n", "", b)
     b = re.sub(r" {2,}", " ", b)
 
-    assert a == b, msg or "%r != %r" % (a, b)
+    assert a == b, msg or f"{a!r} != {b!r}"
 
 
 _dialect_mods: dict[Any, Any] = {}

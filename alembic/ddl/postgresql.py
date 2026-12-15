@@ -501,8 +501,8 @@ class PostgresqlImpl(DefaultImpl):
         if not mod.startswith("sqlalchemy.dialects.postgresql"):
             return False
 
-        if hasattr(self, "_render_%s_type" % type_.__visit_name__):
-            meth = getattr(self, "_render_%s_type" % type_.__visit_name__)
+        if hasattr(self, f"_render_{type_.__visit_name__}_type"):
+            meth = getattr(self, f"_render_{type_.__visit_name__}_type")
             return meth(type_, autogen_context)
 
         return False
@@ -556,11 +556,11 @@ class PostgresqlImpl(DefaultImpl):
             render._repr_type(type_.data_type, autogen_context),
         ]
         if type_.collation is not None:
-            args.append("collation=%r" % type_.collation)
+            args.append(f"collation={type_.collation!r}")
         # collation_schema is new in SQLAlchemy 2.1
         collation_schema = getattr(type_, "collation_schema", None)
         if collation_schema is not None:
-            args.append("collation_schema=%r" % collation_schema)
+            args.append(f"collation_schema={collation_schema!r}")
         if type_.default is not None:
             args.append(
                 "default=%s"
@@ -569,7 +569,7 @@ class PostgresqlImpl(DefaultImpl):
                 )
             )
         if type_.constraint_name is not None:
-            args.append("constraint_name=%r" % type_.constraint_name)
+            args.append(f"constraint_name={type_.constraint_name!r}")
         if type_.not_null:
             args.append("not_null=True")
         if type_.check is not None:
@@ -580,10 +580,10 @@ class PostgresqlImpl(DefaultImpl):
                 )
             )
         if type_.schema is not None:
-            args.append("schema=%r" % render._ident(type_.schema))
+            args.append(f"schema={render._ident(type_.schema)!r}")
         if type_.create_type is not True:
             args.append("create_type=False")
-        return "%sDOMAIN(%s)" % (prefix, ", ".join(args))
+        return f"{prefix}DOMAIN({', '.join(args)})"
 
 
 class PostgresqlColumnType(AlterColumn):
@@ -613,8 +613,8 @@ def visit_column_type(
     return "%s %s %s %s" % (
         alter_table(compiler, element.table_name, element.schema),
         alter_column(compiler, element.column_name),
-        "TYPE %s" % format_type(compiler, element.type_),
-        "USING %s" % element.using if element.using else "",
+        f"TYPE {format_type(compiler, element.type_)}",
+        f"USING {element.using}" if element.using else "",
     )
 
 
@@ -887,7 +887,7 @@ def _exclude_constraint(
                     constraint.where, autogen_context
                 )
             )
-        args.extend(["%s=%r" % (k, v) for k, v in opts])
+        args.extend([f"{k}={v!r}" for k, v in opts])
         return args
 
     if alter:

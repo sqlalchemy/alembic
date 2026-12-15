@@ -48,9 +48,9 @@ def staging_env(create=True, template="generic", sourceless=False):
     cfg = _testing_config()
     if create:
         path = _join_path(_get_staging_directory(), "scripts")
-        assert not os.path.exists(path), (
-            "staging directory %s already exists; poor cleanup?" % path
-        )
+        assert not os.path.exists(
+            path
+        ), f"staging directory {path} already exists; poor cleanup?"
 
         command.init(cfg, path, template=template)
         if sourceless:
@@ -112,7 +112,7 @@ config = context.config
 
 def _sqlite_file_db(tempname="foo.db", scope=None, **options):
     dir_ = _join_path(_get_staging_directory(), "scripts")
-    url = "sqlite:///%s/%s" % (dir_, tempname)
+    url = f"sqlite:///{dir_}/{tempname}"
     if scope:
         options["scope"] = scope
     return testing_util.testing_engine(url=url, options=options)
@@ -162,7 +162,7 @@ datefmt = %%H:%%M:%%S
 def _multi_dir_testing_config(sourceless=False, extra_version_location=""):
     dir_ = _join_path(_get_staging_directory(), "scripts")
 
-    url = "sqlite:///%s/foo.db" % dir_
+    url = f"sqlite:///{dir_}/foo.db"
 
     return _write_config_file(f"""
 [alembic]

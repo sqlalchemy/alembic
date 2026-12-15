@@ -445,9 +445,8 @@ class AutogenContext:
             if table_name:
                 schema_name = parent_names["schema_name"]
                 if schema_name:
-                    parent_names["schema_qualified_table_name"] = "%s.%s" % (
-                        schema_name,
-                        table_name,
+                    parent_names["schema_qualified_table_name"] = (
+                        f"{schema_name}.{table_name}"
                     )
                 else:
                     parent_names["schema_qualified_table_name"] = table_name

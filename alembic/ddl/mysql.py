@@ -494,7 +494,7 @@ def _mysql_alter_default(
         alter_table(compiler, element.table_name, element.schema),
         format_column_name(compiler, element.column_name),
         (
-            "SET DEFAULT %s" % format_server_default(compiler, element.default)
+            f"SET DEFAULT {format_server_default(compiler, element.default)}"
             if element.default is not None
             else "DROP DEFAULT"
         ),
@@ -573,7 +573,7 @@ def _mysql_colspec(
         and server_default is not None
         and not is_computed
     ):
-        spec += " DEFAULT %s" % format_server_default(compiler, server_default)
+        spec += f" DEFAULT {format_server_default(compiler, server_default)}"
     if comment is not None:
         spec += " COMMENT %s" % compiler.sql_compiler.render_literal_value(
             comment, sqltypes.String()

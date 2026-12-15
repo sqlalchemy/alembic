@@ -3,9 +3,7 @@
 from __future__ import annotations
 
 import logging
-from typing import Optional
 from typing import TYPE_CHECKING
-from typing import Union
 
 from sqlalchemy import schema as sa_schema
 
@@ -61,10 +59,10 @@ def _make_check_constraint(
 def _compare_check_constraints(
     autogen_context: AutogenContext,
     modify_table_ops: ModifyTableOps,
-    schema: Optional[str],
-    tname: Union[quoted_name, str],
-    conn_table: Optional[Table],
-    metadata_table: Optional[Table],
+    schema: str | None,
+    tname: quoted_name | str,
+    conn_table: Table | None,
+    metadata_table: Table | None,
 ) -> PriorityDispatchResult:
     if conn_table is None or metadata_table is None:
         return PriorityDispatchResult.CONTINUE

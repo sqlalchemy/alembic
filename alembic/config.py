@@ -649,7 +649,7 @@ class Config:
                 opts = {
                     key[len(name) + 1 :]: ini_hook_config[key]
                     for key in ini_hook_config
-                    if key.startswith(name + ".")
+                    if key.startswith(f"{name}.")
                 }
 
                 opts["_hook_name"] = name

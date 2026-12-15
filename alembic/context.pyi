@@ -2,13 +2,13 @@
 # ### imports are manually managed
 from __future__ import annotations
 
+from collections.abc import Callable
+from collections.abc import Iterable
+from collections.abc import MutableMapping
+from collections.abc import Sequence
 from typing import Any
-from typing import Callable
-from typing import Iterable
 from typing import Literal
-from typing import MutableMapping
 from typing import overload
-from typing import Sequence
 from typing import TextIO
 from typing import TYPE_CHECKING
 
