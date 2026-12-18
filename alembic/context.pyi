@@ -182,7 +182,8 @@ def configure(
         ]
     ) = False,
     render_item: (
-        Callable[[str, Any, AutogenContext], str | Literal[False]] | None
+        Callable[[str, Any, AutogenContext], str | Literal[False] | None]
+        | None
     ) = None,
     literal_binds: bool = False,
     upgrade_token: str = "upgrades",
