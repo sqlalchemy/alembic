@@ -6,10 +6,12 @@ from __future__ import annotations
 from collections.abc import Iterable
 from collections.abc import Mapping
 from collections.abc import Sequence
+from importlib import metadata
 import logging
 import re
 from typing import Any
 from typing import Callable
+from typing import ClassVar
 from typing import NamedTuple
 from typing import TYPE_CHECKING
 
@@ -68,23 +70,12 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 
-class ImplMeta(type):
-    def __init__(
-        cls,
-        classname: str,
-        bases: tuple[type[DefaultImpl]],
-        dict_: dict[str, Any],
-    ):
-        newtype = type.__init__(cls, classname, bases, dict_)
-        if "__dialect__" in dict_:
-            _impls[dict_["__dialect__"]] = cls  # type: ignore[assignment]
-        return newtype
+_entrypoint_cache: dict[str, type[BaseImpl]] = {}
+_no_entrypoint: set[str] = set()
+_builtin_dialects: set[str] = set()
 
 
-_impls: dict[str, type[DefaultImpl]] = {}
-
-
-class DefaultImpl(metaclass=ImplMeta):
+class BaseImpl:
     """Provide the entrypoint for major migration operations,
     including database-specific behavioral variances.
 
@@ -97,7 +88,8 @@ class DefaultImpl(metaclass=ImplMeta):
 
     """
 
-    __dialect__ = "default"
+    _impls: ClassVar[dict[str, type[BaseImpl]]] = {}
+    __dialect__: ClassVar[str]
 
     transactional_ddl = False
     command_terminator = ";"
@@ -135,9 +127,116 @@ class DefaultImpl(metaclass=ImplMeta):
                     "Can't use literal_binds setting without as_sql mode"
                 )
 
+    def __init_subclass__(cls, **kwargs: Any) -> None:
+        super().__init_subclass__(**kwargs)
+        cls._register()
+
     @classmethod
-    def get_by_dialect(cls, dialect: Dialect) -> type[DefaultImpl]:
-        return _impls[dialect.name]
+    def _register(cls) -> None:
+        if "__dialect__" in cls.__dict__:
+            dialect: str = cls.__dict__["__dialect__"]
+            cls._impls[dialect] = cls
+            if cls.__module__.startswith("alembic.ddl."):
+                _builtin_dialects.add(dialect)
+
+    @classmethod
+    def resolve_registration_conflict(
+        cls, other: type[BaseImpl]
+    ) -> type[BaseImpl] | None:
+        """Decide which implementation to use when one is available via an
+        ``alembic.dialects`` entry point and an unrelated one for the same
+        dialect has also been declared in the running process, such as in
+        ``env.py``.
+
+        The hook is called first on the entry point's implementation, with
+        ``other`` being the in-process one; if that returns ``None``, it is
+        then called on the in-process implementation, with ``other`` being
+        the entry point's.  Return the class to use, typically ``cls`` or
+        ``other``, or ``None`` for no opinion.  If neither has an opinion,
+        the in-process implementation is used and a warning is emitted.
+
+        The hook is not called when the in-process implementation is a
+        subclass of the entry point's, as subclassing is the explicit means
+        of customizing a dialect's implementation.
+
+        .. note::
+
+           This hook cannot run if the dialect package imports its
+           implementation eagerly, such as from the dialect's ``__init__``.
+           That import replaces the in-process implementation before Alembic
+           looks it up, so no conflict is observed.  A dialect that ships an
+           entry point should leave loading of its implementation to the
+           entry point.
+
+        .. versionadded:: 1.21.0
+
+        """
+        return None
+
+    @classmethod
+    def get_by_dialect(cls, dialect: Dialect) -> type[BaseImpl]:
+
+        existing_cls: type[BaseImpl] | None = cls._impls.get(dialect.name)
+        ep_cls: type[BaseImpl] | None = _entrypoint_cache.get(dialect.name)
+
+        if (
+            ep_cls is None
+            and dialect.name not in _builtin_dialects
+            and dialect.name not in _no_entrypoint
+        ):
+            for entrypoint in metadata.entry_points(
+                group="alembic.dialects", name=dialect.name
+            ):
+                loaded: Any = entrypoint.load()
+                if existing_cls is not None:
+                    # undo side effect
+                    cls._impls[dialect.name] = existing_cls
+                if not (
+                    isinstance(loaded, type) and issubclass(loaded, BaseImpl)
+                ):
+                    raise util.CommandError(
+                        f"Entry point {entrypoint.name!r} in group"
+                        " 'alembic.dialects' must reference a subclass of"
+                        f" BaseImpl; got {loaded!r}"
+                    )
+                ep_dialect = getattr(loaded, "__dialect__", None)
+                if dialect.name != ep_dialect:
+                    raise util.CommandError(
+                        f"Entry point {entrypoint.name!r} in group"
+                        f" 'alembic.dialects' references {loaded!r}, which"
+                        f" has __dialect__ {ep_dialect!r};"
+                        f" expected {dialect.name!r}"
+                    )
+                ep_cls = _entrypoint_cache[dialect.name] = loaded
+                break
+            else:
+                # only the absence of an entry point is cached; an entry
+                # point that fails to load or validate raises on every call
+                _no_entrypoint.add(dialect.name)
+
+        if existing_cls is None:
+            if ep_cls is None:
+                raise util.NoSuchDialectError(
+                    f"Implementation for dialect {dialect.name!r} not found"
+                )
+            return ep_cls
+
+        if ep_cls is None or issubclass(existing_cls, ep_cls):
+            return existing_cls
+
+        chosen_cls = ep_cls.resolve_registration_conflict(existing_cls)
+        if chosen_cls is None:
+            chosen_cls = existing_cls.resolve_registration_conflict(ep_cls)
+        if chosen_cls is None:
+            util.warn(
+                f"Dialect {dialect.name} has an implementation {ep_cls!r}"
+                " available via entry point, however, implementation"
+                f" {existing_cls!r} was already registered."
+                f" {existing_cls!r} will be used. To silence this warning,"
+                f" subclass {ep_cls!r} or remove {existing_cls!r}."
+            )
+            chosen_cls = existing_cls
+        return chosen_cls
 
     def static_output(self, text: str) -> None:
         assert self.output_buffer is not None
@@ -869,6 +968,16 @@ class DefaultImpl(metaclass=ImplMeta):
         self, reflected_object: _ReflectedConstraint, kind: str
     ) -> dict[str, Any]:
         return reflected_object.get("dialect_options", {})  # type: ignore[return-value]   # noqa: E501
+
+
+# Previous versions of the code cached `_impls` in globals.
+# For backwards compatibility with 3rd party code that references `_impls`,
+# we keep this here.
+_impls = BaseImpl._impls
+
+
+class DefaultImpl(BaseImpl):
+    __dialect__ = "default"
 
 
 class Params(NamedTuple):
