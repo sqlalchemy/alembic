@@ -1,0 +1,14 @@
+.. change::
+    :tags: bug, autogenerate
+    :tickets: 1907
+
+    Fixed issue in the bulk reflection caching added in :ticket:`1771` where
+    the cached results were not keyed on schema name, so that when
+    :paramref:`.EnvironmentContext.configure.include_schemas` was used with
+    more than one schema, only the first schema processed made use of bulk
+    reflection, and the tables in all remaining schemas fell back to
+    individual reflection queries per table.  As the order in which schemas
+    are processed is not deterministic, which schema received bulk reflection
+    could vary from one process to the next, leading to inconsistent and
+    potentially much slower autogenerate runs on backends that support bulk
+    reflection.
