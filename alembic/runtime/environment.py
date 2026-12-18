@@ -46,7 +46,7 @@ ProcessRevisionDirectiveFn = Callable[
 ]
 
 RenderItemFn = Callable[
-    [str, Any, "AutogenContext"], Union[str, Literal[False]]
+    [str, Any, "AutogenContext"], Union[str, Literal[False], None]
 ]
 
 NameFilterType = Literal[
