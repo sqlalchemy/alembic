@@ -1,0 +1,17 @@
+.. change::
+    :tags: bug, mysql
+    :tickets: 1906
+
+    Several issues with :meth:`.Operations.alter_column` on MySQL and
+    MariaDB have been fixed:
+
+    * When :class:`~sqlalchemy.schema.Computed` is passed as
+      :paramref:`.Operations.alter_column.existing_server_default`, the
+      ``GENERATED ALWAYS AS`` clause is preserved and ``AssertionError``
+      is no longer raised.
+    * Attempts to add, change or remove a computed expression are now
+      consistently rejected with ``CompileError``, even when other column
+      attributes are changed at the same time.
+    * A ``CompileError`` is raised instead of ``AssertionError`` or
+      ``NotImplementedError`` when :class:`~sqlalchemy.schema.Identity` is
+      passed as ``existing_server_default`` for ``MODIFY`` or ``CHANGE``.
