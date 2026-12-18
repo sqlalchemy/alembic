@@ -1,0 +1,14 @@
+.. change::
+    :tags: bug, autogenerate, postgresql
+    :tickets: 1905
+
+    Fixed bug where autogenerate would omit the ``existing_server_default``
+    parameter when rendering an :meth:`.Operations.alter_column` operation
+    that removes or modifies an :class:`~sqlalchemy.schema.Identity` on an
+    existing column.  Without the existing identity present, the generated
+    migration would emit ``DROP DEFAULT`` rather than ``DROP IDENTITY`` when
+    removing the identity, and would attempt to add a new identity rather
+    than alter the existing one when changing identity options, both of which
+    are rejected by PostgreSQL.  The existing
+    :class:`~sqlalchemy.schema.Identity` is now rendered as
+    ``existing_server_default`` in these cases.
