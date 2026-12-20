@@ -245,8 +245,12 @@ class ApplyBatchImpl:
             tuple[str, str], ...
         ] = ()  # tuple of tuples
 
+        # a computed column can't be inserted into; the new table computes it
+        # itself, the same way a computed column added by add_column() is
+        # left out of the transfer.
         self.column_transfers = OrderedDict(
-            (c.name, {"expr": c}) for c in self.table.c
+            (c.name, {} if c.computed is not None else {"expr": c})
+            for c in self.table.c
         )
         self.existing_ordering = list(self.column_transfers)
 

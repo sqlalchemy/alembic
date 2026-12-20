@@ -2333,6 +2333,35 @@ class BatchRoundTripTest(_BatchRoundTripBase, TestBase):
             ["id", "data", "x", "data2"],
         )
 
+    @exclusions.only_on("sqlite")
+    @config.requirements.computed_columns
+    def test_recreate_with_an_existing_computed_column(
+        self, connection, metadata
+    ):
+        """test #1898"""
+        t = Table(
+            "generated",
+            metadata,
+            Column("id", Integer, primary_key=True),
+            Column("qty", Integer, nullable=False),
+            Column("total", Integer, Computed("qty * 2")),
+        )
+        with connection.begin():
+            t.create(connection)
+            connection.execute(t.insert(), [{"id": 1, "qty": 10}])
+
+        with self.op.batch_alter_table("generated") as batch_op:
+            batch_op.alter_column(
+                "qty", existing_type=Integer(), server_default=text("1")
+            )
+
+        eq_(
+            connection.execute(
+                text("select id, qty, total from generated")
+            ).fetchall(),
+            [(1, 10, 20)],
+        )
+
     @config.requirements.identity_columns
     def test_add_column_auto_identity(self, no_pk_fixture, connection):
         """test #883"""

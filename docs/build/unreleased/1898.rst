@@ -1,0 +1,12 @@
+.. change::
+    :tags: bug, batch, sqlite
+    :tickets: 1898
+
+    Fixed an issue where :meth:`.Operations.batch_alter_table` on a SQLite
+    table that already had a computed column failed with "cannot INSERT into
+    generated column" when the batch operation recreated the table, even if
+    the operation changed an unrelated column.  The recreate copied every
+    reflected column into the new table, including the computed one; computed
+    columns are now left out of the data transfer, so the new table computes
+    them itself, as it already did for a computed column added in the batch.
+    Pull request courtesy SaltGardenia.
