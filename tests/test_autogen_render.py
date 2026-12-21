@@ -2818,6 +2818,38 @@ class AutogenRenderTest(TestBase):
         eq_ignore_whitespace(
             autogenerate.render_op_text(self.autogen_context, op_obj),
             "op.alter_column('foo', 'x', existing_type=sa.Integer(), "
+            "server_default=None, "
+            "existing_server_default=sa.Identity(always=False))",
+        )
+
+    def test_render_alter_column_change_identity(self):
+        op_obj = ops.AlterColumnOp(
+            "foo",
+            "x",
+            existing_type=Integer(),
+            existing_server_default=sa.Identity(start=2),
+            modify_server_default=sa.Identity(start=2, increment=7),
+        )
+        eq_ignore_whitespace(
+            autogenerate.render_op_text(self.autogen_context, op_obj),
+            "op.alter_column('foo', 'x', existing_type=sa.Integer(), "
+            "server_default=sa.Identity(always=False, start=2, increment=7), "
+            "existing_server_default=sa.Identity(always=False, start=2))",
+        )
+
+    def test_render_alter_column_change_plain_default_no_existing(self):
+        """existing_server_default continues to be omitted for a plain
+        server default change"""
+        op_obj = ops.AlterColumnOp(
+            "foo",
+            "x",
+            existing_type=Integer(),
+            existing_server_default=sa.DefaultClause("5"),
+            modify_server_default=None,
+        )
+        eq_ignore_whitespace(
+            autogenerate.render_op_text(self.autogen_context, op_obj),
+            "op.alter_column('foo', 'x', existing_type=sa.Integer(), "
             "server_default=None)",
         )
 

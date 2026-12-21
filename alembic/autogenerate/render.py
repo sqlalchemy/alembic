@@ -608,7 +608,13 @@ def _alter_column(
         text += ",\n%sexisting_nullable=%r" % (indent, existing_nullable)
     if autoincrement is not None:
         text += ",\n%sautoincrement=%r" % (indent, autoincrement)
-    if server_default is False and existing_server_default:
+    if existing_server_default and (
+        server_default is False
+        # an existing Identity is needed when the server default is
+        # changed so that the identity is altered or dropped, rather than
+        # an attempt to add a new one or to drop a plain default
+        or sqla_compat._server_default_is_identity(existing_server_default)
+    ):
         rendered = _render_server_default(
             existing_server_default, autogen_context
         )
