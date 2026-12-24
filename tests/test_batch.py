@@ -2597,6 +2597,101 @@ class BatchRoundTripPostgresqlTest(BatchRoundTripTest):
             [Boolean],
         )
 
+    @config.requirements.identity_columns
+    def test_batch_recreate_identity_always(self, connection, metadata):
+        """test #1900"""
+
+        t = Table(
+            "t_ident",
+            metadata,
+            Column("id", Integer, Identity(always=True), primary_key=True),
+            Column("data", Integer),
+        )
+        with connection.begin():
+            t.create(connection)
+            connection.execute(t.insert(), [{"data": 10}, {"data": 20}])
+
+        with self.op.batch_alter_table(
+            "t_ident", recreate="always"
+        ) as batch_op:
+            batch_op.alter_column(
+                "data", existing_type=Integer(), server_default="1"
+            )
+
+        eq_(
+            connection.execute(t.select().order_by(t.c.id)).fetchall(),
+            [(1, 10), (2, 20)],
+        )
+
+        connection.execute(t.insert().values(data=30))
+        eq_(
+            connection.execute(t.select().where(t.c.data == 30)).scalar(),
+            3,
+        )
+
+    @config.requirements.identity_columns
+    def test_batch_recreate_identity_by_default(self, connection, metadata):
+        """test #1900"""
+
+        t = Table(
+            "t_ident_bd",
+            metadata,
+            Column("id", Integer, Identity(), primary_key=True),
+            Column("data", Integer),
+        )
+        with connection.begin():
+            t.create(connection)
+            connection.execute(t.insert(), [{"data": 10}, {"data": 20}])
+
+        with self.op.batch_alter_table(
+            "t_ident_bd", recreate="always"
+        ) as batch_op:
+            batch_op.alter_column(
+                "data", existing_type=Integer(), server_default="1"
+            )
+
+        eq_(
+            connection.execute(t.select().order_by(t.c.id)).fetchall(),
+            [(1, 10), (2, 20)],
+        )
+
+        connection.execute(t.insert().values(data=30))
+        eq_(
+            connection.execute(t.select().where(t.c.data == 30)).scalar(),
+            3,
+        )
+
+    def test_batch_recreate_serial(self, connection, metadata):
+        """test #1900"""
+
+        t = Table(
+            "t_serial",
+            metadata,
+            Column("id", Integer, primary_key=True),
+            Column("data", Integer),
+        )
+        with connection.begin():
+            t.create(connection)
+            connection.execute(t.insert(), [{"data": 10}, {"data": 20}])
+
+        with self.op.batch_alter_table(
+            "t_serial", recreate="always"
+        ) as batch_op:
+            batch_op.alter_column(
+                "data", existing_type=Integer(), server_default="1"
+            )
+
+        eq_(
+            connection.execute(t.select().order_by(t.c.id)).fetchall(),
+            [(1, 10), (2, 20)],
+        )
+
+        connection.execute(t.insert().values(data=30))
+        eq_(
+            connection.execute(t.select().where(t.c.data == 30)).scalar(),
+            3,
+        )
+
 
 class BatchNamingConventionTest(_BatchRoundTripBase, TestBase):
     """test the interaction of naming conventions with batch "recreate".

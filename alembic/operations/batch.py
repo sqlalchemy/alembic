@@ -18,7 +18,9 @@ from sqlalchemy import Table
 from sqlalchemy import types as sqltypes
 from sqlalchemy.sql import visitors
 from sqlalchemy.sql.elements import ColumnElement
+from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql.elements import TextClause
+from sqlalchemy.sql.expression import Insert as _Insert
 from sqlalchemy.sql.schema import SchemaEventTarget
 from sqlalchemy.util import OrderedDict
 from sqlalchemy.util import topological
@@ -53,6 +55,21 @@ if TYPE_CHECKING:
 
     from ..ddl.base import _ServerDefaultType
     from ..ddl.impl import DefaultImpl
+
+
+class _InsertWithOverrideSystemValue(_Insert):
+    inherit_cache = False
+
+
+@compiles(_InsertWithOverrideSystemValue, "postgresql")
+def _pg_insert_override_system_value(element, compiler, **kw):
+    text = compiler.visit_insert(element, **kw)
+    # PG syntax: INSERT INTO ... (...) OVERRIDING SYSTEM VALUE SELECT/VALUES ...
+    if ") OVERRIDING SYSTEM VALUE " in text:
+        return text
+    if ") VALUES" in text:
+        return text.replace(") VALUES", ") OVERRIDING SYSTEM VALUE VALUES", 1)
+    return text.replace(") SELECT", ") OVERRIDING SYSTEM VALUE SELECT", 1)
 
 
 class BatchOperationsImpl:
@@ -500,6 +517,84 @@ class ApplyBatchImpl:
                     schema=referent_schema,
                 )
 
+    def _exec_batch_insert(self, op_impl: DefaultImpl) -> None:
+        assert self.new_table is not None
+        select_cols = [
+            k
+            for k, transfer in self.column_transfers.items()
+            if "expr" in transfer
+        ]
+        select_exprs = [
+            transfer["expr"]
+            for transfer in self.column_transfers.values()
+            if "expr" in transfer
+        ]
+        if not select_cols:
+            return
+
+        needs_override = False
+        if self.impl.dialect.name == "postgresql":
+            for old_key in select_cols:
+                col = self.new_table.c[old_key]
+                if col.identity is not None and col.identity.always:
+                    needs_override = True
+                    break
+
+        if needs_override:
+            insert = (
+                _InsertWithOverrideSystemValue(self.new_table)
+                .inline()
+                .from_select(select_cols, select(*select_exprs))
+            )
+        else:
+            insert = (
+                self.new_table.insert()
+                .inline()
+                .from_select(select_cols, select(*select_exprs))
+            )
+        op_impl._exec(insert)
+
+    def _sync_postgresql_identity_sequences(
+        self, op_impl: DefaultImpl
+    ) -> None:
+        if self.impl.dialect.name != "postgresql":
+            return
+        assert self.new_table is not None
+
+        preparer = self.impl.dialect.identifier_preparer
+        old_qualified = preparer.format_table(self.table)
+        new_qualified = preparer.format_table(self.new_table)
+
+        for old_key, transfer in self.column_transfers.items():
+            if "expr" not in transfer:
+                continue
+            col = self.new_table.c[old_key]
+            if col.identity is None and not (
+                col.autoincrement in (True, "auto")
+                and isinstance(col.type, sqltypes.Integer)
+            ):
+                continue
+
+            new_name = transfer.get("name", old_key)
+            op_impl._exec(
+                "DO $$ "
+                "DECLARE old_seq regclass; new_seq regclass; "
+                "seq_val bigint; seq_called boolean; "
+                "BEGIN "
+                f"old_seq := pg_get_serial_sequence('{self._pg_literal(old_qualified)}', '{self._pg_literal(str(old_key))}'); "
+                f"new_seq := pg_get_serial_sequence('{self._pg_literal(new_qualified)}', '{self._pg_literal(str(new_name))}'); "
+                "IF old_seq IS NOT NULL AND new_seq IS NOT NULL THEN "
+                "EXECUTE format('SELECT last_value, is_called FROM %s', old_seq) "
+                "INTO seq_val, seq_called; "
+                "PERFORM setval(new_seq, seq_val, seq_called); "
+                "END IF; "
+                "END $$"
+            )
+
+    @staticmethod
+    def _pg_literal(value: str) -> str:
+        return str(value).replace("'", "''")
+
     def _create(self, op_impl: DefaultImpl) -> None:
         self._transfer_elements_to_new_table()
 
@@ -508,24 +603,8 @@ class ApplyBatchImpl:
         op_impl.create_table(self.new_table)
 
         try:
-            op_impl._exec(
-                self.new_table.insert()
-                .inline()
-                .from_select(
-                    list(
-                        k
-                        for k, transfer in self.column_transfers.items()
-                        if "expr" in transfer
-                    ),
-                    select(
-                        *[
-                            transfer["expr"]
-                            for transfer in self.column_transfers.values()
-                            if "expr" in transfer
-                        ]
-                    ),
-                )
-            )
+            self._exec_batch_insert(op_impl)
+            self._sync_postgresql_identity_sequences(op_impl)
             op_impl.drop_table(self.table)
         except:
             op_impl.drop_table(self.new_table)

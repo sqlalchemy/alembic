@@ -1,0 +1,11 @@
+.. change::
+    :tags: bug, postgresql, batch
+    :tickets: 1900
+
+    Fixed batch table recreate on PostgreSQL for identity and serial columns.
+    When copying data to the new table, ``OVERRIDING SYSTEM VALUE`` is now
+    emitted for ``GENERATED ALWAYS AS IDENTITY`` columns so PostgreSQL accepts
+    the explicit copied values. The backing sequence for copied identity and
+    serial columns is also advanced to match the old table's sequence after the
+    copy and before the old table is dropped, preventing duplicate key errors
+    on subsequent inserts.
