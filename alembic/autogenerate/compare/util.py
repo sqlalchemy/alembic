@@ -42,6 +42,15 @@ class _InspectorConv:
     def __init__(self, inspector: Inspector):
         self.inspector = inspector
 
+    @staticmethod
+    def _cache_key(
+        info_key: str, schema: str | None
+    ) -> tuple[str, str | None]:
+        # bulk reflection results are per-schema, so the schema must be
+        # part of the key; otherwise when multiple schemas are compared,
+        # only the first one would be pre-cached
+        return (info_key, schema)
+
     def _pre_cache(
         self,
         schema: str | None,
@@ -51,7 +60,8 @@ class _InspectorConv:
         inspector_method: Any,
     ) -> None:
 
-        if info_key in self.inspector.info_cache:
+        cache_key = self._cache_key(info_key, schema)
+        if cache_key in self.inspector.info_cache:
             return
 
         # heuristic vendored from SQLAlchemy 2.0
@@ -80,9 +90,9 @@ class _InspectorConv:
                 schema=schema, filter_names=optimized_filter_names
             )
         except NotImplementedError:
-            self.inspector.info_cache[info_key] = NotImplementedError
+            self.inspector.info_cache[cache_key] = NotImplementedError
         else:
-            self.inspector.info_cache[info_key] = elements
+            self.inspector.info_cache[cache_key] = elements
 
     def _return_from_cache(
         self,
@@ -95,8 +105,9 @@ class _InspectorConv:
     ) -> Any:
         not_in_cache = object()
 
-        if info_key in self.inspector.info_cache:
-            cache = self.inspector.info_cache[info_key]
+        cache_key = self._cache_key(info_key, schema)
+        if cache_key in self.inspector.info_cache:
+            cache = self.inspector.info_cache[cache_key]
             if cache is NotImplementedError:
                 if optional:
                     return {}

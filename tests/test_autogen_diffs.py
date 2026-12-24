@@ -33,6 +33,7 @@ from sqlalchemy import UniqueConstraint
 from sqlalchemy import VARCHAR
 from sqlalchemy.dialects import mysql
 from sqlalchemy.dialects import sqlite
+from sqlalchemy.engine import Inspector
 from sqlalchemy.types import NULLTYPE
 from sqlalchemy.types import VARBINARY
 
@@ -40,6 +41,7 @@ from alembic import autogenerate
 from alembic import testing
 from alembic.autogenerate import api
 from alembic.autogenerate.compare.tables import _compare_tables
+from alembic.autogenerate.compare.util import _INSP_KEYS
 from alembic.autogenerate.compare.util import _InspectorConv
 from alembic.migration import MigrationContext
 from alembic.operations import ops
@@ -2219,6 +2221,155 @@ class AutogenInspectorCacheTest(AutogenFixtureTest, TestBase):
                 "pre_cache" if not disable_pre_cache else "no_pre_cache"
             ],
         )
+
+    @testing.fixture
+    def multi_schema_models(self, metadata, connection):
+        Table(
+            "a",
+            metadata,
+            Column("id", Integer, primary_key=True),
+            Column("name", String(50), index=True),
+        )
+        Table(
+            "b",
+            metadata,
+            Column("id", Integer, primary_key=True),
+            Column("name", String(50), index=True),
+            schema=config.test_schema,
+        )
+        metadata.create_all(connection)
+        yield [(None, "a"), (config.test_schema, "b")]
+
+    @testing.fixture
+    def track_per_table_reflection(self):
+        """track calls to the per-table Inspector.get_<key>() methods,
+        which are what _InspectorConv falls back to on a cache miss."""
+
+        calls = []
+
+        def wrap(name):
+            fn = getattr(Inspector, name)
+
+            def get(self, table_name, schema=None, **kw):
+                calls.append((name, schema, table_name))
+                return fn(self, table_name, schema=schema, **kw)
+
+            return get
+
+        with mock.patch.multiple(
+            Inspector,
+            **{f"get_{key}": wrap(f"get_{key}") for key in _INSP_KEYS},
+        ):
+            yield calls
+
+    @testing.combinations((True,), (False,), argnames="default_first")
+    @testing.combinations((True,), (False,), argnames="pre_cache")
+    def test_pre_cache_multiple_schemas(
+        self,
+        connection,
+        multi_schema_models,
+        track_per_table_reflection,
+        default_first,
+        pre_cache,
+    ):
+        """test #1907"""
+
+        schemas = [None, config.test_schema]
+        if not default_first:
+            schemas.reverse()
+
+        inspector = inspect(connection)
+        insp = _InspectorConv(inspector)
+        for schema in schemas:
+            tables = inspector.get_table_names(schema=schema)
+            if pre_cache:
+                insp.pre_cache_tables(schema, tables, tables)
+
+        for schema, tname in multi_schema_models:
+            insp.reflect_table(Table(tname, MetaData(), schema=schema))
+            insp.get_indexes(tname, schema)
+            insp.get_unique_constraints(tname, schema)
+            insp.get_foreign_keys(tname, schema)
+
+        if pre_cache:
+            eq_(track_per_table_reflection, [])
+        else:
+            eq_(
+                set(track_per_table_reflection),
+                {
+                    (f"get_{key}", schema, tname)
+                    for schema, tname in multi_schema_models
+                    for key in _INSP_KEYS
+                },
+            )
+
+    def test_compare_include_schemas(
+        self,
+        connection,
+        multi_schema_models,
+        track_per_table_reflection,
+        disable_pre_cache,
+    ):
+        """test #1907"""
+
+        m2 = MetaData()
+        Table(
+            "a",
+            m2,
+            Column("id", Integer, primary_key=True),
+            Column("name", String(50), index=True),
+            Column("x", Integer),
+        )
+        Table(
+            "b",
+            m2,
+            Column("id", Integer, primary_key=True),
+            Column("name", String(50), index=True),
+            Column("y", Integer),
+            schema=config.test_schema,
+        )
+
+        def include_name(name, type_, parent_names):
+            if type_ == "schema":
+                return name in (None, config.test_schema)
+            return True
+
+        context = MigrationContext.configure(
+            connection=connection,
+            opts={
+                "target_metadata": m2,
+                "include_schemas": True,
+                "include_name": include_name,
+            },
+        )
+        autogen_context = api.AutogenContext(context, m2)
+        uo = ops.UpgradeOps(ops=[])
+        autogenerate._produce_net_changes(autogen_context, uo)
+
+        eq_(
+            sorted(
+                (
+                    (diff[0], diff[1], diff[2], diff[3].name)
+                    for diff in uo.as_diffs()
+                ),
+                key=lambda d: d[2],
+            ),
+            [
+                ("add_column", None, "a", "x"),
+                ("add_column", config.test_schema, "b", "y"),
+            ],
+        )
+        if disable_pre_cache:
+            eq_(
+                set(track_per_table_reflection),
+                {
+                    (f"get_{key}", schema, tname)
+                    for schema, tname in multi_schema_models
+                    for key in _INSP_KEYS
+                },
+            )
+        else:
+            eq_(track_per_table_reflection, [])
 
 
 class AutogenPlaceholderTableTest(AutogenFixtureTest, TestBase):
