@@ -1,3 +1,5 @@
+import re
+
 from sqlalchemy import Boolean
 from sqlalchemy import Column
 from sqlalchemy import Computed
@@ -32,6 +34,7 @@ from alembic.operations import ops
 from alembic.testing import assert_raises_message
 from alembic.testing import combinations
 from alembic.testing import config
+from alembic.testing import eq_
 from alembic.testing import eq_ignore_whitespace
 from alembic.testing import is_
 from alembic.testing.fixtures import AlterColRoundTripFixture
@@ -530,8 +533,14 @@ class MySQLOpTest(TestBase):
             lambda: Computed("foo * 42"),
             lambda: Computed("foo * 5"),
         ),
+        argnames="sd, esd",
     )
-    def test_alter_column_computed_not_supported(self, sd, esd):
+    @combinations(
+        ({},),
+        ({"existing_type": Integer(), "nullable": False, "comment": "new"},),
+        argnames="kw",
+    )
+    def test_alter_column_computed_not_supported(self, sd, esd, kw):
         op_fixture("mysql")
         assert_raises_message(
             exc.CompileError,
@@ -543,6 +552,80 @@ class MySQLOpTest(TestBase):
             "c1",
             server_default=sd(),
             existing_server_default=esd(),
+            **kw,
+        )
+
+    @combinations(
+        ("mysql", " NULL"),
+        ("mariadb", ""),  # MariaDB does not accept NULL for a generated column
+        argnames="dialect, nullable_sql",
+    )
+    @combinations(
+        (None, ""),
+        (True, " STORED"),
+        (False, " VIRTUAL"),
+        argnames="persisted, persisted_sql",
+    )
+    def test_alter_column_existing_computed_comment(
+        self, dialect, nullable_sql, persisted, persisted_sql
+    ):
+        context = op_fixture(dialect)
+        op.alter_column(
+            "t1",
+            "c1",
+            existing_type=Integer(),
+            existing_nullable=True,
+            existing_server_default=Computed("foo * 5", persisted=persisted),
+            comment="new",
+        )
+        context.assert_(
+            "ALTER TABLE t1 MODIFY c1 INTEGER GENERATED ALWAYS AS "
+            "(foo * 5)%s%s COMMENT 'new'" % (persisted_sql, nullable_sql)
+        )
+
+    def test_alter_column_existing_computed_nullable(self):
+        context = op_fixture("mysql")
+        op.alter_column(
+            "t1",
+            "c1",
+            existing_type=Integer(),
+            existing_server_default=Computed("foo * 5", persisted=True),
+            nullable=False,
+        )
+        context.assert_(
+            "ALTER TABLE t1 MODIFY c1 INTEGER GENERATED ALWAYS AS "
+            "(foo * 5) STORED NOT NULL"
+        )
+
+    def test_alter_column_existing_computed_type(self):
+        context = op_fixture("mysql")
+        op.alter_column(
+            "t1",
+            "c1",
+            existing_type=Integer(),
+            type_=Numeric(10, 2),
+            existing_nullable=False,
+            existing_server_default=Computed("foo * 5", persisted=False),
+            existing_comment="some comment",
+        )
+        context.assert_(
+            "ALTER TABLE t1 MODIFY c1 NUMERIC(10, 2) GENERATED ALWAYS AS "
+            "(foo * 5) VIRTUAL NOT NULL COMMENT 'some comment'"
+        )
+
+    def test_rename_column_existing_computed(self):
+        context = op_fixture("mysql")
+        op.alter_column(
+            "t1",
+            "c1",
+            new_column_name="c2",
+            existing_type=Integer(),
+            existing_nullable=True,
+            existing_server_default=Computed("foo * 5", persisted=True),
+        )
+        context.assert_(
+            "ALTER TABLE t1 CHANGE c1 c2 INTEGER GENERATED ALWAYS AS "
+            "(foo * 5) STORED NULL"
         )
 
     @combinations(
@@ -551,7 +634,7 @@ class MySQLOpTest(TestBase):
         (lambda: Identity(), lambda: Identity()),
     )
     def test_alter_column_identity_not_supported(self, sd, esd):
-        op_fixture()
+        op_fixture("mysql")
         assert_raises_message(
             exc.CompileError,
             'Adding, removing or modifying an "identity" construct, '
@@ -562,6 +645,27 @@ class MySQLOpTest(TestBase):
             "c1",
             server_default=sd(),
             existing_server_default=esd(),
+        )
+
+    @combinations("mysql", "mariadb", argnames="dialect")
+    @combinations(
+        ({"nullable": False},),
+        ({"new_column_name": "c2"},),
+        argnames="kw",
+    )
+    def test_alter_column_existing_identity_not_supported(self, dialect, kw):
+        op_fixture(dialect)
+        assert_raises_message(
+            exc.CompileError,
+            "MySQL and MariaDB do not support Identity as an existing "
+            "server default. Use existing_autoincrement for AUTO_INCREMENT "
+            "columns.",
+            op.alter_column,
+            "t1",
+            "c1",
+            existing_type=Integer(),
+            existing_server_default=Identity(),
+            **kw,
         )
 
 
@@ -622,6 +726,47 @@ class MySQLBackendOpTest(AlterColRoundTripFixture, TestBase):
                     "CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"
                 )
             },
+        )
+
+    @config.requirements.computed_columns
+    @combinations((True,), (False,), argnames="persisted")
+    def test_alter_column_comment_existing_computed(self, persisted):
+        t = Table(
+            "x",
+            self.metadata,
+            Column("id", Integer, primary_key=True),
+            Column("qty", Integer, nullable=False),
+            Column(
+                "total",
+                Integer,
+                Computed("qty * 2", persisted=persisted),
+                comment="old",
+            ),
+        )
+        with self.conn.begin():
+            t.create(self.conn)
+
+        with self.conn.begin():
+            self.op.alter_column(
+                "x",
+                "total",
+                existing_type=Integer(),
+                existing_nullable=True,
+                existing_server_default=Computed(
+                    "qty * 2", persisted=persisted
+                ),
+                comment="new",
+            )
+            self.conn.execute(t.insert().values(id=1, qty=5))
+            eq_(self.conn.scalar(text("SELECT total FROM x")), 10)
+
+        insp = inspect(self.conn)
+        col = {c["name"]: c for c in insp.get_columns("x")}["total"]
+        eq_(col["comment"], "new")
+        is_(col["computed"]["persisted"], persisted)
+        eq_(
+            re.sub(r"[`()\s]", "", col["computed"]["sqltext"]),
+            "qty*2",
         )
 
 

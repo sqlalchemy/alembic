@@ -7,6 +7,7 @@ import re
 from typing import Any
 from typing import TYPE_CHECKING
 
+from sqlalchemy import exc
 from sqlalchemy import schema
 from sqlalchemy import types as sqltypes
 from sqlalchemy.sql import elements
@@ -137,18 +138,19 @@ class MySQLImpl(DefaultImpl):
         existing_comment: str | None = None,
         **kw: Any,
     ) -> None:
-        if sqla_compat._server_default_is_identity(
-            server_default, existing_server_default
-        ) or sqla_compat._server_default_is_computed(
-            server_default, existing_server_default
+        if server_default is not False and (
+            sqla_compat._server_default_is_identity(
+                server_default, existing_server_default
+            )
+            or sqla_compat._server_default_is_computed(
+                server_default, existing_server_default
+            )
         ):
             # modifying computed or identity columns is not supported
             # the default will raise
             super().alter_column(
                 table_name,
                 column_name,
-                nullable=nullable,
-                type_=type_,
                 schema=schema,
                 existing_type=existing_type,
                 existing_nullable=existing_nullable,
@@ -544,13 +546,33 @@ def _mysql_colspec(
     autoincrement: bool | None,
     comment: str | Literal[False] | None,
 ) -> str:
-    spec = "%s %s" % (
-        compiler.dialect.type_compiler.process(type_),
-        "NULL" if nullable else "NOT NULL",
-    )
+    spec = compiler.dialect.type_compiler.process(type_)
+    if isinstance(server_default, schema.Computed):
+        is_computed = True
+        # GENERATED ALWAYS AS must follow the datatype and precede
+        # NULL / NOT NULL
+        spec += " %s" % compiler.process(server_default)
+    elif isinstance(server_default, schema.Identity):
+        raise exc.CompileError(
+            "MySQL and MariaDB do not support Identity as an existing "
+            "server default. Use existing_autoincrement for AUTO_INCREMENT "
+            "columns."
+        )
+    else:
+        is_computed = False
+
+    if not nullable:
+        spec += " NOT NULL"
+    elif not (is_computed and compiler.dialect.is_mariadb):
+        # MariaDB does not accept NULL for a generated column
+        spec += " NULL"
     if autoincrement:
         spec += " AUTO_INCREMENT"
-    if server_default is not False and server_default is not None:
+    if (
+        server_default is not False
+        and server_default is not None
+        and not is_computed
+    ):
         spec += " DEFAULT %s" % format_server_default(compiler, server_default)
     if comment is not None:
         spec += " COMMENT %s" % compiler.sql_compiler.render_literal_value(
