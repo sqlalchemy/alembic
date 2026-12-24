@@ -1745,3 +1745,124 @@ a docstring is also recommended as it will show up in the help output of the CLI
 
     $ python -m myalembic frobnicate 42
     Revision 42 successfully frobnicated.
+
+
+.. _cookbook_pg_advisory_lock:
+
+Running Migrations from Multiple Processes using a PostgreSQL Advisory Lock
+=============================================================================
+
+In containerized deployments it is common for every replica of an
+application to run ``alembic upgrade head`` on startup, for example
+each Kubernetes pod running it before serving traffic.  When several
+replicas start at the same time, their migration processes race each
+other: they may attempt the same DDL concurrently, or one process may
+find partially applied state left by another.
+
+Alembic does not serialize migration processes itself.  For
+PostgreSQL, the processes can instead exclude each other with an
+advisory lock taken in ``env.py``: one process runs the migrations
+while the others wait, after which the waiting processes proceed and
+typically find the database already at head.  This is a deployment
+pattern on the user side, not a guarantee provided by Alembic, and
+processes that do not take the lock are not excluded by it.
+
+Add the following helper to ``env.py``::
+
+    from contextlib import contextmanager
+
+    from sqlalchemy import text
+
+    # arbitrary fixed integer key for the advisory lock of this database;
+    # every process that migrates this database must use the same key
+    _ADVISORY_LOCK_KEY = 7272727272
+
+
+    @contextmanager
+    def _migration_lock(connection):
+        if connection.dialect.name != "postgresql":
+            yield
+            return
+
+        connection.execute(
+            text("SELECT pg_advisory_lock(:key)"), {"key": _ADVISORY_LOCK_KEY}
+        )
+        # commit the transaction begun by the SELECT, so that Alembic
+        # begins its own transaction for the migrations; a session-level
+        # advisory lock is not released by commit
+        connection.commit()
+        try:
+            yield
+        finally:
+            connection.execute(
+                text("SELECT pg_advisory_unlock(:key)"),
+                {"key": _ADVISORY_LOCK_KEY},
+            )
+
+Then wrap the migration run in ``run_migrations_online()`` with it::
+
+    def run_migrations_online() -> None:
+        connectable = engine_from_config(
+            config.get_section(config.config_ini_section, {}),
+            prefix="sqlalchemy.",
+            poolclass=pool.NullPool,
+        )
+
+        with connectable.connect() as connection:
+            with _migration_lock(connection):
+                context.configure(
+                    connection=connection, target_metadata=target_metadata
+                )
+
+                with context.begin_transaction():
+                    context.run_migrations()
+
+Some points to be aware of:
+
+* **Session-level, not transaction-level.**  ``pg_advisory_lock``
+  holds the lock for the session, until it is explicitly released
+  with ``pg_advisory_unlock`` or the session ends.  Prefer it over
+  ``pg_advisory_xact_lock``, whose lock ends with the current
+  transaction: with
+  :paramref:`.EnvironmentContext.configure.transaction_per_migration`
+  enabled, each migration commits separately, so a transaction-level
+  lock would be released after the first migration and another
+  process could start migrating in between revisions.  The
+  session-level lock is held across all of the migration
+  transactions until the unlock in the ``finally`` block.
+* **Commit after acquiring the lock.**  The ``SELECT`` statement
+  autobegins a transaction on the connection, as is usual with
+  SQLAlchemy 2.0 style connections.  Committing it (as shown above)
+  leaves Alembic to begin and commit its own migration transactions;
+  without the commit, the migrations run inside the already begun
+  transaction, which is rolled back when the connection closes.
+  Committing does not release a session-level advisory lock.
+* **Connection lifetime and pooling.**  The lock belongs to the
+  PostgreSQL session behind the connection.  The generated
+  ``env.py`` uses :class:`~sqlalchemy.pool.NullPool`, so the
+  migration process is a one-shot connection that is closed on
+  exit, ending the session and releasing the lock even if the
+  explicit unlock were missed.  The unlock in the ``finally`` block
+  matters if the connection instead comes from a pool: a pooled
+  connection returned to the pool would otherwise keep holding the
+  session lock.  For the same reason, do not run migrations through
+  a transaction-mode pooler such as PgBouncer in transaction
+  pooling mode, where successive transactions may use different
+  server connections and session-level locks cannot be relied upon;
+  use direct connections, as in the template, or session-mode
+  pooling.
+* **One fixed key per database.**  Choose an arbitrary integer key
+  and use it in every process that migrates the database, keeping
+  it distinct from other advisory locks in use on that database.
+  Processes using different keys do not exclude each other.  The
+  lock is PostgreSQL-only; the helper above is a no-op for other
+  backends, so a shared ``env.py`` used against e.g. SQLite in
+  tests continues to work.  ``pg_advisory_lock`` blocks until the
+  lock becomes available, with no built-in timeout.
+* **Offline mode is unaffected.**  ``run_migrations_offline()`` has
+  no connection and takes no lock; concurrent offline runs only
+  emit SQL and do not contend on the database.
+
+For the async template described at :ref:`asyncio_recipe`, the same
+helper can be used inside ``do_run_migrations()``, where its
+``connection`` argument is a synchronous connection.
