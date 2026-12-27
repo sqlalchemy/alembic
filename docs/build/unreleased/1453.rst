@@ -1,0 +1,8 @@
+.. change::
+    :tags: usecase, batch
+    :tickets: 1453
+
+    Documented in the batch migration documentation that
+    :meth:`.Operations.rename_table` is not part of the batch operations
+    context and should be called on ``op`` outside of the
+    ``batch_alter_table()`` block.  Pull request courtesy DarkCreative.

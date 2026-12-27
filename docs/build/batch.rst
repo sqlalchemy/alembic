@@ -55,6 +55,17 @@ which is the one kind of column-level ALTER statement that SQLite supports.
 to run "move and copy" unconditionally in all cases, including on databases
 other than SQLite; more on this is below.
 
+The batch context provides operations that mutate the named table's
+structure only; table-level operations such as
+:meth:`.Operations.rename_table` are not part of it, and the
+:class:`.BatchOperations` object has no ``rename_table`` method.  This
+was never a supported batch operation; Alembic 1.11 made that explicit
+by fixing the class hierarchy.  To rename the table itself, call
+:meth:`.Operations.rename_table` on the ``op`` object outside of the
+``with op.batch_alter_table(...)`` block, before or after it::
+
+    op.rename_table("old_table_name", "new_table_name")
+
 .. _batch_controlling_table_reflection:
 
 Controlling Table Reflection
