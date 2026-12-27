@@ -4,7 +4,7 @@ Changelog
 ==========
 
 .. changelog::
-    :version: 1.20.2
+    :version: 1.21.0
     :include_notes_from: unreleased
 
 .. changelog::
