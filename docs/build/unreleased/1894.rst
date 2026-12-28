@@ -1,0 +1,9 @@
+.. change::
+    :tags: usecase, postgresql
+    :tickets: 1894
+
+    Added a cookbook recipe at :ref:`cookbook_pg_advisory_lock` showing how
+    to serialize migration processes that run at the same time, such as
+    several application replicas each running ``alembic upgrade head`` on
+    startup, by taking a session-level PostgreSQL advisory lock in
+    ``env.py`` for the duration of the migration run.
